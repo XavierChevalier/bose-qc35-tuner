@@ -3,10 +3,12 @@ package io.github.xavierchevalier.qc35tuner.bluetooth
 import android.Manifest
 import android.app.Application
 import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.content.Context
 import android.os.Parcel
 import androidx.core.content.getSystemService
 import androidx.test.core.app.ApplicationProvider
@@ -17,12 +19,16 @@ import io.github.xavierchevalier.qc35tuner.SPEAKER
 import io.github.xavierchevalier.qc35tuner.headphones.Headphones
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowBluetoothAdapter
 
 @RunWith(AndroidJUnit4::class)
 class BondedHeadphonesDirectoryTest {
@@ -110,13 +116,25 @@ class BondedHeadphonesDirectoryTest {
         assertThat(isConnected(QC35)).isFalse()
     }
 
-    /** What happens while the Bluetooth service of the phone is starting. */
     @Test
     @Config(sdk = [26, 30, 31, 36, 37])
-    fun `gives up when Android does not answer`() {
+    fun `does not know when Android refuses to answer`() {
         shadowOf(adapter).setProfileProxy(BluetoothProfile.A2DP, null)
 
         assertThat(isConnected(QC35)).isNull()
+    }
+
+    /** What happens while the Bluetooth service of the phone is starting. */
+    @Test
+    @Config(sdk = [26, 30, 31, 36, 37], shadows = [SlowBluetoothAdapter::class])
+    fun `gives up when Android does not answer, and releases a late answer`() = runTest {
+        val slowAdapter = Shadow.extract<SlowBluetoothAdapter>(adapter)
+
+        assertThat(directory.isConnected(QC35)).isNull()
+
+        val music = Shadow.newInstanceOf(BluetoothA2dp::class.java)
+        slowAdapter.listener?.onServiceConnected(BluetoothProfile.A2DP, music)
+        assertThat(slowAdapter.released).containsExactly(music)
     }
 
     private fun isConnected(headphones: Headphones) = runBlocking { directory.isConnected(headphones) }
@@ -146,5 +164,23 @@ class BondedHeadphonesDirectoryTest {
         } finally {
             parcel.recycle()
         }
+    }
+}
+
+/** Accepts the question, and leaves the answer to the test. */
+@Implements(BluetoothAdapter::class)
+class SlowBluetoothAdapter : ShadowBluetoothAdapter() {
+    var listener: BluetoothProfile.ServiceListener? = null
+    val released = mutableListOf<BluetoothProfile>()
+
+    @Implementation
+    override fun getProfileProxy(context: Context, listener: BluetoothProfile.ServiceListener, profile: Int): Boolean {
+        this.listener = listener
+        return true
+    }
+
+    @Implementation
+    override fun closeProfileProxy(profile: Int, proxy: BluetoothProfile) {
+        released += proxy
     }
 }

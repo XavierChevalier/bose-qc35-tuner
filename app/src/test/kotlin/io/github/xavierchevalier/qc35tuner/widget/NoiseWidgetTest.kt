@@ -1,9 +1,11 @@
 package io.github.xavierchevalier.qc35tuner.widget
 
 import android.app.Application
+import android.graphics.Rect
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.util.SizeFCompat
 import androidx.core.view.children
@@ -16,11 +18,13 @@ import io.github.xavierchevalier.qc35tuner.R
 import io.github.xavierchevalier.qc35tuner.connected
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
+import io.github.xavierchevalier.qc35tuner.icon
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
 import io.github.xavierchevalier.qc35tuner.ui.MainActivity
 import kotlin.math.abs
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -30,6 +34,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 31, 37], shadows = [RealAppWidgetHostView::class])
 class NoiseWidgetTest {
 
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val widget = NoiseWidget(app)
     private val away = NoiseState()
     private val low = connected(level = NoiseLevel.LOW)
 
@@ -46,7 +52,7 @@ class NoiseWidgetTest {
 
     @Test
     fun `is already a pill before the app draws it`() {
-        val screen = HomeScreen(NoiseWidget.NAMES)
+        val screen = HomeScreen(widget.names)
         screen.show(R.layout.widget)
         screen.settle()
 
@@ -59,7 +65,7 @@ class NoiseWidgetTest {
     fun `the pill opens the app`() {
         homeScreen(away).view(R.id.pill).performClick()
 
-        val opened = shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
+        val opened = shadowOf(app).nextStartedActivity
         assertThat(opened.component?.className).isEqualTo(MainActivity::class.java.name)
     }
 
@@ -69,7 +75,39 @@ class NoiseWidgetTest {
 
         assertThat(screen.panel.width).isEqualTo(screen.width)
         assertThat(screen.view(R.id.pill).alpha).isEqualTo(0f)
-        HomeScreen.LEVELS.forEach { assertThat(screen.view(it).isShown).isTrue() }
+        val buttons = HomeScreen.LEVELS.map(screen::view)
+        val padding = 2 * screen.dp(6f)
+        assertThat(buttons.sumOf { it.width }).isEqualTo(screen.width - padding)
+        buttons.forEach { assertThat(it.height).isEqualTo(screen.panel.height - padding) }
+    }
+
+    @Test
+    fun `highlights the current level, or the one being applied`() {
+        assertThat(homeScreen(connected()).marks()).containsExactly("icon", "icon", "icon").inOrder()
+        assertThat(homeScreen(low).marks()).containsExactly("icon", "selected icon", "icon").inOrder()
+        assertThat(homeScreen(connected(level = NoiseLevel.LOW, pending = NoiseLevel.OFF)).marks())
+            .containsExactly("icon", "icon", "selected wheel").inOrder()
+    }
+
+    @Test
+    fun `gives each level the same icon as the app`() {
+        val screen = homeScreen(low)
+        val icons = listOf(R.id.level_high_icon, R.id.level_low_icon, R.id.level_off_icon)
+            .map { shadowOf((screen.view(it) as ImageView).drawable).createdFromResId }
+
+        assertThat(icons).isEqualTo(listOf(NoiseLevel.HIGH, NoiseLevel.LOW, NoiseLevel.OFF).map { it.icon })
+    }
+
+    /** The app may take a moment to start. */
+    @Test
+    fun `answers the finger before the app does`() {
+        val screen = homeScreen(low)
+        val before = screen.picture()
+
+        screen.view(R.id.level_off).isPressed = true
+        screen.settle()
+
+        assertThat(screen.picture().sameAs(before)).isFalse()
     }
 
     @Test
@@ -83,25 +121,47 @@ class NoiseWidgetTest {
             .containsExactly("Noise cancelling: High", "Noise cancelling: Low", "Noise cancelling: Off, Applying…")
 
         screen.show(connected(problem = Problem.UNREACHABLE))
-        assertThat(screen.descriptions().first()).isEqualTo("Noise cancelling: High, Headphones out of reach")
+        assertThat(screen.descriptions().first()).isEqualTo("Noise cancelling: High, Out of reach")
     }
 
     @Test
     fun `shows what fits in the size chosen by the user`() {
-        assertThat(homeScreen(low, NoiseWidget.ICONS).texts()).isEmpty()
-        assertThat(homeScreen(low, NoiseWidget.NAMES).texts()).containsExactly("High", "Low", "Off")
-        assertThat(homeScreen(low, NoiseWidget.NAMES_AND_TITLE).texts())
+        assertThat(homeScreen(low, widget.icons).texts()).isEmpty()
+        assertThat(homeScreen(low, widget.names).texts()).containsExactly("High", "Low", "Off")
+        assertThat(homeScreen(low, widget.namesAndTitle).texts())
             .containsExactly("Noise cancelling", "High", "Low", "Off")
+    }
+
+    /** Cells are 130 x 102 dp for a widget of 2 x 1 on a common phone, and 203 dp wide for 3 x 1. */
+    @Test
+    @Config(sdk = [37], qualifiers = "fr")
+    fun `never cuts a text, whatever the size of the font`() {
+        listOf(1f, 1.15f, 1.3f, 2f).forEach { scale ->
+            RuntimeEnvironment.setFontScale(scale)
+            val sizes = NoiseWidget(app).sizes + SizeFCompat(130f, 102f) + SizeFCompat(203f, 102f)
+            listOf(low, connected(problem = Problem.UNREACHABLE)).forEach { state ->
+                sizes.forEach { size ->
+                    homeScreen(state, size).root.tree().filterIsInstance<TextView>().filter { it.isShown }.forEach {
+                        assertWithMessage("${it.text} at font scale $scale in $size").that(it.isWhole()).isTrue()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `shows the names in the size proposed by Android`() {
+        assertThat(homeScreen(low, SizeFCompat(130f, 102f)).texts()).containsAtLeast("High", "Low", "Off")
     }
 
     @Test
     fun `always shows that something went wrong`() {
         val failed = connected(problem = Problem.UNREACHABLE)
 
-        assertThat(homeScreen(failed, NoiseWidget.ICONS).view(R.id.problem_icon).isShown).isTrue()
-        assertThat(homeScreen(failed, NoiseWidget.NAMES).texts()).containsExactly("Headphones out of reach")
-        assertThat(homeScreen(failed, NoiseWidget.NAMES_AND_TITLE).texts())
-            .containsExactly("Headphones out of reach", "High", "Low", "Off")
+        assertThat(homeScreen(failed, widget.icons).view(R.id.problem_icon).isShown).isTrue()
+        assertThat(homeScreen(failed, widget.names).texts()).containsExactly("Out of reach")
+        assertThat(homeScreen(failed, widget.namesAndTitle).texts())
+            .containsExactly("Out of reach", "High", "Low", "Off")
     }
 
     @Test
@@ -117,6 +177,22 @@ class NoiseWidgetTest {
         assertThat(widths.last()).isEqualTo(screen.width)
         assertThat(screen.view(R.id.content).alpha).isEqualTo(1f)
         assertThat(screen.root).isSameInstanceAs(root)
+    }
+
+    /** Android skips it when a drawing changes the visibility of the buttons at the wrong time. */
+    @Test
+    fun `fades the buttons in, then out`() {
+        val screen = homeScreen(away)
+
+        screen.show(low)
+        val appearing = screen.opacitiesDuring(500)
+        assertThat(appearing).isInOrder()
+        assertThat(appearing.first()).isEqualTo(0f)
+        assertThat(appearing.last()).isEqualTo(1f)
+        assertThat(appearing.count { it in HALF_VISIBLE }).isAtLeast(3)
+
+        screen.show(away)
+        assertThat(screen.opacitiesDuring(500).count { it in HALF_VISIBLE }).isAtLeast(2)
     }
 
     @Test
@@ -157,7 +233,7 @@ class NoiseWidgetTest {
             connected(level = NoiseLevel.HIGH, pending = NoiseLevel.OFF),
             connected(problem = Problem.UNSUPPORTED)
         )
-        NoiseWidget.SIZES.forEach { size ->
+        widget.sizes.forEach { size ->
             states.forEach { state ->
                 val expected = homeScreen(state, size).describe()
                 states.forEach { previous ->
@@ -178,20 +254,43 @@ class NoiseWidgetTest {
         assertThat(homeScreen(low).panel.clipToOutline).isTrue()
     }
 
-    private fun homeScreen(state: NoiseState, size: SizeFCompat = NoiseWidget.NAMES) = HomeScreen(size).apply {
+    private fun homeScreen(state: NoiseState, size: SizeFCompat = widget.names) = HomeScreen(size).apply {
         show(state)
         settle()
     }
 
-    private fun HomeScreen.widthsDuring(milliseconds: Long): List<Int> =
+    private fun HomeScreen.widthsDuring(milliseconds: Long) = during(milliseconds) { panel.width }
+
+    private fun HomeScreen.opacitiesDuring(milliseconds: Long) = during(milliseconds) { view(R.id.content).alpha }
+
+    private fun <T> HomeScreen.during(milliseconds: Long, measure: () -> T): List<T> =
         List((milliseconds / HomeScreen.FRAME).toInt()) {
             advance(HomeScreen.FRAME)
-            panel.width
+            measure()
         }
 
     private fun List<Int>.largestStep() = zipWithNext { before, after -> abs(after - before) }.max()
 
     private fun HomeScreen.descriptions() = HomeScreen.LEVELS.map { view(it).contentDescription.toString() }
+
+    /** What tells the buttons apart, from left to right. */
+    private fun HomeScreen.marks() = listOf(
+        Triple(R.id.level_high_chip, R.id.level_high_icon, R.id.level_high_progress),
+        Triple(R.id.level_low_chip, R.id.level_low_icon, R.id.level_low_progress),
+        Triple(R.id.level_off_chip, R.id.level_off_icon, R.id.level_off_progress)
+    ).map { (chip, icon, wheel) ->
+        listOfNotNull(
+            "selected".takeIf { view(chip).isEnabled },
+            "icon".takeIf { view(icon).isShown },
+            "wheel".takeIf { view(wheel).isShown }
+        ).joinToString(" ")
+    }
+
+    private fun TextView.isWhole(): Boolean {
+        val visible = Rect()
+        return layout.getEllipsisCount(0) == 0 && getLocalVisibleRect(visible) && visible.height() == height &&
+            layout.height <= height
+    }
 
     private fun HomeScreen.texts() =
         root.tree().filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toList()
@@ -204,4 +303,8 @@ class NoiseWidgetTest {
 
     private fun View.tree(): Sequence<View> =
         sequenceOf(this) + ((this as? ViewGroup)?.children?.flatMap { it.tree() } ?: emptySequence())
+
+    private companion object {
+        val HALF_VISIBLE = 0.01f..0.99f
+    }
 }

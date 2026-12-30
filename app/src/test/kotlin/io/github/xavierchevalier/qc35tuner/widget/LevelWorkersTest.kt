@@ -4,18 +4,23 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.CoroutineWorker
 import androidx.work.ListenableWorker.Result
+import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import com.google.common.truth.Truth.assertThat
 import io.github.xavierchevalier.qc35tuner.TestApp
 import io.github.xavierchevalier.qc35tuner.connected
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
 import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class LevelWorkersTest {
 
@@ -57,6 +62,25 @@ class LevelWorkersTest {
     }
 
     @Test
+    fun `lets the headphones settle before it reads`() = runTest {
+        read()
+
+        assertThat(currentTime).isAtLeast(2_000)
+    }
+
+    @Test
+    fun `does not interrupt a reading to start another one`() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+
+        ReadLevelWorker.enqueue(app)
+        val first = readings()
+        ReadLevelWorker.enqueue(app)
+
+        assertThat(first).hasSize(1)
+        assertThat(readings()).isEqualTo(first)
+    }
+
+    @Test
     fun `does not complain when a reading that nobody asked fails`() = runTest {
         app.link.failure = IOException()
 
@@ -64,6 +88,9 @@ class LevelWorkersTest {
 
         assertThat(state()).isEqualTo(connected())
     }
+
+    private fun readings() =
+        WorkManager.getInstance(app).getWorkInfosForUniqueWork(ReadLevelWorker.UNIQUE_NAME).get().map { it.id }
 
     private suspend fun state() = app.container.controller.state.first()
 

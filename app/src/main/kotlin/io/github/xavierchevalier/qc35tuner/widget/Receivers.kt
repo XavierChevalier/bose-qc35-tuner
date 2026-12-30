@@ -32,6 +32,7 @@ class NoiseWidgetReceiver : AppWidgetProvider() {
     /** After a restart of the phone, an update of the app, or when the widget is added. */
     override fun onUpdate(context: Context, manager: AppWidgetManager, widgetIds: IntArray) = followHeadphones(context)
 
+    /** Before Android 12, the size is chosen when the app draws. */
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
         followHeadphones(context)
 
@@ -67,7 +68,7 @@ class NoiseWidgetReceiver : AppWidgetProvider() {
 class HeadphonesConnectionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        // Only the system can send these actions.
+        // Another app can send any other action by the name of this class.
         if (intent.action in ANNOUNCEMENTS) followHeadphones(context)
     }
 
@@ -75,7 +76,7 @@ class HeadphonesConnectionReceiver : BroadcastReceiver() {
         val ANNOUNCEMENTS = listOf(
             BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
             BluetoothDevice.ACTION_ACL_DISCONNECTED,
-            // Often the only one that Android 9 to 14 send when Bluetooth is turned off. Not publicly documented.
+            // Often the only one sent when Bluetooth is turned off. Not publicly documented.
             "android.bluetooth.a2dp.profile.action.ACTIVE_DEVICE_CHANGED"
         )
     }

@@ -13,6 +13,7 @@ import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -162,6 +163,45 @@ class NoiseViewModelTest {
         link.answer()
 
         assertThat(link.applied).containsExactly(NoiseLevel.OFF)
+    }
+
+    @Test
+    fun `finishes changing headphones even if the screen closes at once`() = observing {
+        val store = ViewModelStore().apply { put("screen", viewModel) }
+        directory.devices = listOf(QC35, SPEAKER)
+        directory.slowAnswer = CompletableDeferred()
+        viewModel.choose(SPEAKER)
+
+        store.clear()
+        directory.slowAnswer?.complete(Unit)
+
+        assertThat(link.reached).containsExactly(SPEAKER)
+    }
+
+    /** The widget counts on this reading. */
+    @Test
+    fun `finishes reading the level even if the screen closes at once`() = observing {
+        val store = ViewModelStore().apply { put("screen", viewModel) }
+        link.holdAnswers()
+        viewModel.onResume()
+
+        store.clear()
+        link.answer()
+
+        assertThat(memory.level.value).isEqualTo(NoiseLevel.HIGH)
+    }
+
+    @Test
+    fun `does not close the choice when Android is slow to answer`() = observing {
+        viewModel.onResume()
+        directory.slowAnswer = CompletableDeferred()
+        viewModel.onResume()
+        viewModel.chooseAgain()
+
+        directory.slowAnswer?.complete(Unit)
+
+        assertThat(viewModel.state.value)
+            .isEqualTo(ScreenState.ChoosingHeadphones(listOf(QC35), canCancel = true))
     }
 
     @Test

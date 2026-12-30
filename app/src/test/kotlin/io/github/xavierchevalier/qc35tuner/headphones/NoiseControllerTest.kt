@@ -285,6 +285,78 @@ class NoiseControllerTest {
         assertThat(controller.checkConnection()).isTrue()
     }
 
+    /** The Bose app may have kept them busy. */
+    @Test
+    fun `tries to read the level again at the next announcement after a failure`() = runTest {
+        link.failure = IOException()
+        assertThat(controller.checkConnection()).isTrue()
+        controller.refresh(isExpected = false)
+
+        assertThat(controller.checkConnection()).isTrue()
+    }
+
+    /** They can be controlled while they play the sound of a computer. */
+    @Test
+    fun `keeps the level of headphones that play for another device`() = runTest {
+        directory.connected = null
+        controller.checkConnection()
+        controller.select(NoiseLevel.LOW)
+
+        controller.checkConnection()
+
+        assertThat(state()).isEqualTo(NoiseState(level = NoiseLevel.LOW))
+    }
+
+    @Test
+    fun `does not show an old level when the headphones come back`() = runTest {
+        directory.connected = null
+        controller.checkConnection()
+        controller.select(NoiseLevel.LOW)
+
+        directory.connected = QC35
+        controller.checkConnection()
+
+        assertThat(state()).isEqualTo(connected())
+    }
+
+    @Test
+    fun `the last announcement wins, even when Android is slow to answer`() = runTest {
+        val slowAnswer = CompletableDeferred<Unit>()
+        directory.slowAnswer = slowAnswer
+        launch { controller.checkConnection() }
+        runCurrent()
+
+        directory.slowAnswer = null
+        directory.connected = null
+        launch { controller.checkConnection() }
+        runCurrent()
+        slowAnswer.complete(Unit)
+        runCurrent()
+
+        assertThat(drawings.last()).isEqualTo(NoiseState())
+    }
+
+    @Test
+    fun `tries again when the headphones arrive during a request that fails`() = runTest {
+        directory.connected = null
+        controller.checkConnection()
+        link.failure = IOException()
+        link.holdAnswers()
+        tap(NoiseLevel.LOW)
+
+        directory.connected = QC35
+        assertThat(controller.checkConnection()).isFalse()
+        link.answer()
+        link.holdAnswers()
+        runCurrent()
+        assertThat(state()).isEqualTo(connected(pending = NoiseLevel.LOW))
+
+        link.failure = null
+        link.answer()
+        runCurrent()
+        assertThat(state()).isEqualTo(connected(level = NoiseLevel.LOW))
+    }
+
     @Test
     fun `changes nothing when Android does not tell who is connected`() = runTest {
         controller.select(NoiseLevel.OFF)
@@ -340,6 +412,66 @@ class NoiseControllerTest {
         controller.refresh(isExpected = false)
 
         assertThat(state()).isEqualTo(connected())
+    }
+
+    @Test
+    fun `explains a failure to a user who joins a reading that nobody expected`() = runTest {
+        link.failure = IOException()
+        link.holdAnswers()
+        launch { controller.refresh(isExpected = false) }
+        runCurrent()
+
+        controller.refresh()
+        link.answer()
+        runCurrent()
+
+        assertThat(state()).isEqualTo(connected(problem = Problem.UNREACHABLE))
+        assertThat(link.reached).hasSize(1)
+    }
+
+    @Test
+    fun `shows a tap before anything is sent`() = runTest {
+        controller.announce(NoiseLevel.LOW)
+
+        assertThat(drawings).containsExactly(connected(pending = NoiseLevel.LOW))
+        assertThat(link.reached).isEmpty()
+    }
+
+    @Test
+    fun `follows the connection of the chosen headphones`() = runTest {
+        directory.devices = listOf(QC35, SPEAKER)
+        directory.connected = SPEAKER
+        controller.checkConnection()
+        assertThat(state().isConnected).isFalse()
+
+        controller.choose(SPEAKER)
+
+        assertThat(state()).isEqualTo(connected(level = NoiseLevel.HIGH))
+    }
+
+    @Test
+    fun `asks the chosen headphones even if a reading starts during the change`() = runTest {
+        directory.devices = listOf(QC35, SPEAKER)
+        val slowWriting = CompletableDeferred<Unit>()
+        val memory = object : HeadphonesMemory by memory {
+            override suspend fun choose(address: String) {
+                slowWriting.await()
+                this@NoiseControllerTest.memory.choose(address)
+            }
+        }
+        val controller = NoiseController(directory, HeadphonesSelector(directory, memory), link, memory) {}
+        launch { controller.choose(SPEAKER) }
+        runCurrent()
+
+        launch { controller.refresh(isExpected = false) }
+        link.holdAnswers()
+        runCurrent()
+        slowWriting.complete(Unit)
+        runCurrent()
+        link.answer()
+        runCurrent()
+
+        assertThat(link.reached).containsExactly(QC35, SPEAKER).inOrder()
     }
 
     @Test

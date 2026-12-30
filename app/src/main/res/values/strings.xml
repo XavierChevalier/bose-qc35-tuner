@@ -37,7 +37,7 @@
     <string name="problem_permission">Permission missing</string>
     <string name="problem_bluetooth">Bluetooth is off</string>
     <string name="problem_no_headphones">Choose your headphones</string>
-    <string name="problem_unreachable">Headphones out of reach</string>
+    <string name="problem_unreachable">Out of reach</string>
     <string name="problem_unreachable_help">Check that they are on, and close the Bose app if it is open.</string>
     <string name="problem_unsupported">Level refused</string>
     <string name="problem_unsupported_help">These headphones have no adjustable noise cancelling, or need a firmware update.</string>

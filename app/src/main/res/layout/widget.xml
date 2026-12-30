@@ -42,8 +42,6 @@ the background thread of the launcher, which would then show an error instead of
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:forceHasOverlappingRendering="false"
-            android:minWidth="@dimen/widget_all_the_room"
-            android:minHeight="@dimen/widget_all_the_room"
             android:padding="@dimen/widget_padding"
             android:visibility="gone">
 
@@ -69,10 +67,13 @@ the background thread of the launcher, which would then show an error instead of
                     android:layout_width="match_parent"
                     android:layout_height="match_parent">
 
+                    <!-- The minimum size is here, not on a parent, for the buttons to share it. -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:baselineAligned="false"
+                        android:minWidth="@dimen/widget_all_the_room"
+                        android:minHeight="@dimen/widget_all_the_room"
                         android:orientation="horizontal">
 
                         <FrameLayout

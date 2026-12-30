@@ -28,7 +28,6 @@ class ManifestTest {
             // Merged by WorkManager, granted without asking.
             "android.permission.WAKE_LOCK",
             "android.permission.ACCESS_NETWORK_STATE",
-            "android.permission.RECEIVE_BOOT_COMPLETED",
             "android.permission.FOREGROUND_SERVICE",
             "${app.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         )
@@ -50,6 +49,13 @@ class ManifestTest {
 
         assertThat(exposed - TEST_ONLY).containsExactly("MainActivity", "HeadphonesConnectionReceiver")
         assertThat(manifest.providers.orEmpty().filter { it.exported }).isEmpty()
+    }
+
+    /** WorkManager would switch it on and off, and each change makes Android draw the widget from scratch. */
+    @Test
+    fun `leaves the widget alone when some work starts or ends`() {
+        assertThat(manifest.receivers.orEmpty().map { it.name.substringAfterLast('.') })
+            .doesNotContain("RescheduleReceiver")
     }
 
     private companion object {

@@ -67,7 +67,7 @@ class NoiseScreenTest {
             NoiseScreenActions(onRetry = { retries++ })
         )
 
-        compose.onNodeWithText("Headphones out of reach").assertIsDisplayed()
+        compose.onNodeWithText("Out of reach").assertIsDisplayed()
         compose.onNodeWithText("Retry").performClick()
 
         assertThat(retries).isEqualTo(1)

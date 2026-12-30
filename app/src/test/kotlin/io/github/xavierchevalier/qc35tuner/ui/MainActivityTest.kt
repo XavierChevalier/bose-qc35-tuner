@@ -1,0 +1,61 @@
+package io.github.xavierchevalier.qc35tuner.ui
+
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
+import io.github.xavierchevalier.qc35tuner.TestApp
+import io.github.xavierchevalier.qc35tuner.container
+import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The other tests replace the activity: this one checks that the real one links the screen to the headphones. */
+@RunWith(AndroidJUnit4::class)
+class MainActivityTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    /** The background is animated for ever. */
+    @Before
+    fun setUp() {
+        compose.mainClock.autoAdvance = false
+        advance()
+    }
+
+    @Test
+    fun `changes the level`() {
+        compose.onNode(isSelected() and hasText("High")).assertExists()
+
+        compose.onNodeWithText("Off").performClick()
+        advance()
+
+        compose.onNode(isSelected() and hasText("Off")).assertExists()
+        assertThat((compose.activity.application as TestApp).link.applied).containsExactly(NoiseLevel.OFF)
+    }
+
+    @Test
+    fun `comes back from the choice of headphones with the Back button`() {
+        compose.onNodeWithContentDescription("Bose QC35 II, change headphones").performClick()
+        advance()
+        compose.onNodeWithText("Which headphones?").assertExists()
+
+        compose.activity.onBackPressedDispatcher.onBackPressed()
+        advance()
+
+        compose.onNode(isSelected() and hasText("High")).assertExists()
+    }
+
+    /** Lets the view model answer, then the screen change. */
+    private fun advance() {
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+    }
+}

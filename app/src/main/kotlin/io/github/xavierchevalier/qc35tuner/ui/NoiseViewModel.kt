@@ -63,29 +63,28 @@ class NoiseViewModel(
         if (current is Setup.Choosing && current.canCancel) chooseAgain() else returnToControls()
     }
 
-    fun returnToControls() {
-        viewModelScope.launch {
-            controller.checkConnection()
-            setup.value = check()
-            if (setup.value is Setup.Ready) controller.refresh()
-        }
+    fun returnToControls() = launchToTheEnd {
+        val before = setup.value
+        controller.checkConnection()
+        // Android can take two seconds to answer. The user may have done something else meanwhile.
+        if (setup.compareAndSet(before, check()) && setup.value is Setup.Ready) controller.refresh()
     }
 
-    fun select(level: NoiseLevel) {
-        // Closing the screen right after a tap must not cancel it.
-        viewModelScope.launch { withContext(NonCancellable) { controller.select(level) } }
-    }
+    fun select(level: NoiseLevel) = launchToTheEnd { controller.select(level) }
 
     fun chooseAgain() {
         setup.value = directory.blocker()?.let(Setup::Blocked)
             ?: Setup.Choosing(directory.paired(), canCancel = true)
     }
 
-    fun choose(headphones: Headphones) {
-        viewModelScope.launch {
-            setup.value = Setup.Ready(headphones)
-            controller.choose(headphones)
-        }
+    fun choose(headphones: Headphones) = launchToTheEnd {
+        setup.value = Setup.Ready(headphones)
+        controller.choose(headphones)
+    }
+
+    /** Closing the screen does not stop what it started: the widget shows the result too. */
+    private fun launchToTheEnd(action: suspend () -> Unit) {
+        viewModelScope.launch { withContext(NonCancellable) { action() } }
     }
 
     private suspend fun check(): Setup {

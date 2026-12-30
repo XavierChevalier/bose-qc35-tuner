@@ -34,12 +34,18 @@ class FakeDirectory(var devices: List<Headphones> = listOf(QC35), var problem: P
     /** Whether Android tells who is connected. */
     var isSilent = false
 
+    /** When set, Android waits for it before it tells who was connected. */
+    var slowAnswer: CompletableDeferred<Unit>? = null
+
     override fun blocker() = problem
 
     override fun paired() = if (problem == null) devices else emptyList()
 
-    override suspend fun isConnected(headphones: Headphones) =
-        if (isSilent) null else problem == null && headphones == connected
+    override suspend fun isConnected(headphones: Headphones): Boolean? {
+        val answer = problem == null && headphones == connected
+        slowAnswer?.await()
+        return answer.takeUnless { isSilent }
+    }
 }
 
 class FakeMemory : HeadphonesMemory {

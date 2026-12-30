@@ -1,19 +1,29 @@
 package io.github.xavierchevalier.qc35tuner.widget
 
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS
+import android.appwidget.AppWidgetProviderInfo
 import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.common.truth.Truth.assertThat
+import io.github.xavierchevalier.qc35tuner.AppContainer
 import io.github.xavierchevalier.qc35tuner.QC35
+import io.github.xavierchevalier.qc35tuner.R
 import io.github.xavierchevalier.qc35tuner.TestApp
 import io.github.xavierchevalier.qc35tuner.connected
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Before
@@ -77,23 +87,50 @@ class ReceiversTest {
 
     @Test
     fun `a new widget shows the headphones at once`(): Unit = runBlocking {
-        broadcast("android.appwidget.action.APPWIDGET_UPDATE", "appWidgetIds" to intArrayOf(1))
+        broadcast(
+            Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(EXTRA_APPWIDGET_IDS, intArrayOf(1))
+        )
 
         awaitDrawing { it.isConnected }
     }
 
     @Test
     fun `the widget speaks the new language of the phone`(): Unit = runBlocking {
-        app.sendBroadcast(Intent(Intent.ACTION_LOCALE_CHANGED).setClass(app, NoiseWidgetReceiver::class.java))
-        shadowOf(app.mainLooper).idle()
+        broadcast(Intent.ACTION_LOCALE_CHANGED)
 
         awaitDrawing { it.isConnected }
     }
 
+    /** Before Android 12, nothing else adapts it to its new size. */
     @Test
-    fun `each button applies its own level`(): Unit = runBlocking {
-        NoiseLevel.entries.forEach { level ->
-            tap(level)
+    fun `is drawn again when the user resizes it`(): Unit = runBlocking {
+        broadcast(
+            Intent(AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED)
+                .setClass(app, NoiseWidgetReceiver::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 1)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, Bundle())
+        )
+
+        awaitDrawing { it.isConnected }
+    }
+
+    /** Drawn by the real container: this is the only test of what links it to the widget. */
+    @Test
+    fun `each button of the widget applies its own level`(): Unit = runBlocking {
+        val widgets = shadowOf(AppWidgetManager.getInstance(app))
+        val receiver = ComponentName(app, NoiseWidgetReceiver::class.java)
+        widgets.addBoundWidget(1, AppWidgetProviderInfo().apply { provider = receiver })
+        AppContainer.forDevice(app).controller.announce(NoiseLevel.HIGH)
+        val widget = widgets.getViewFor(1)
+        assertThat(widget.findViewById<View>(R.id.level_high_progress).visibility).isEqualTo(View.VISIBLE)
+
+        mapOf(
+            R.id.level_high to NoiseLevel.HIGH,
+            R.id.level_low to NoiseLevel.LOW,
+            R.id.level_off to NoiseLevel.OFF
+        ).forEach { (button, level) ->
+            widget.findViewById<View>(button).performClick()
+            shadowOf(app.mainLooper).idle()
 
             awaitDrawing { it == connected(level = level) }
             assertThat(app.link.applied.last()).isEqualTo(level)
@@ -123,11 +160,26 @@ class ReceiversTest {
         while (app.drawings.lastOrNull()?.let(isExpected) != true) delay(10)
     }
 
-    /** Through Android, so that the declarations of the manifest are tested too. */
-    private fun broadcast(action: String, extra: Pair<String, IntArray>? = null) {
-        val intent = Intent(action).setPackage(app.packageName)
-        extra?.let { (name, value) -> intent.putExtra(name, value) }
-        app.sendBroadcast(intent)
-        shadowOf(app.mainLooper).idle()
+    private suspend fun broadcast(action: String) = broadcast(Intent(action))
+
+    /**
+     * Through Android, so that the declarations of the manifest are tested too.
+     *
+     * Android calls the last receiver once the others have finished. It would kill an app that never does.
+     */
+    private suspend fun broadcast(intent: Intent) {
+        val finished = CompletableDeferred<Unit>()
+        val last = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                finished.complete(Unit)
+            }
+        }
+        app.sendOrderedBroadcast(intent.setPackage(app.packageName), null, last, null, 0, null, null)
+        withTimeout(10_000) {
+            while (!finished.isCompleted) {
+                shadowOf(app.mainLooper).idle()
+                delay(10)
+            }
+        }
     }
 }

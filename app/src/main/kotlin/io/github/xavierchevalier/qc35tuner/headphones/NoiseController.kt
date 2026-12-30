@@ -36,8 +36,16 @@ class NoiseController(
      */
     private class Request(val level: NoiseLevel?)
 
-    /** The latest [request], if it is still running, or how it failed. */
-    private data class Activity(val request: Request? = null, val problem: Problem? = null)
+    /**
+     * The latest [request], if it is still running, or how it failed.
+     *
+     * @param isExpected whether the user waits for the answer. If not, a failure does not deserve a message.
+     */
+    private data class Activity(
+        val request: Request? = null,
+        val isExpected: Boolean = true,
+        val problem: Problem? = null
+    )
 
     private val activity = MutableStateFlow(Activity())
 
@@ -49,12 +57,12 @@ class NoiseController(
     private val drawing = Mutex()
 
     val state: Flow<NoiseState> =
-        combine(memory.level, activity, isConnected) { level, (request, problem), isConnected ->
+        combine(memory.level, activity, isConnected) { level, activity, isConnected ->
             NoiseState(
                 level = level,
-                pending = request?.level,
-                isReading = request != null && request.level == null,
-                problem = problem,
+                pending = activity.request?.level,
+                isReading = activity.request != null && activity.request.level == null,
+                problem = activity.problem,
                 isConnected = isConnected == true
             )
         }
@@ -75,18 +83,25 @@ class NoiseController(
     /**
      * Asks the headphones for their level, unless a running request is about to tell it.
      *
-     * @param isExpected whether the user waits for the answer. If not, a failure does not deserve a message.
+     * @param isExpected whether the user waits for the answer.
      */
     suspend fun refresh(isExpected: Boolean = true) {
         val request = Request(level = null)
-        val latest = activity.updateAndGet { if (it.request == null) Activity(request) else it }
-        if (latest.request === request) perform(request, isExpected, BmapSession::readNoiseLevel)
+        val latest = activity.updateAndGet {
+            if (it.request == null) {
+                Activity(request, isExpected)
+            } else {
+                it.copy(isExpected = it.isExpected || isExpected)
+            }
+        }
+        if (latest.request === request) perform(request, BmapSession::readNoiseLevel)
     }
 
     /** Controls [headphones] from now on. What was asked to the previous ones no longer matters. */
     suspend fun choose(headphones: Headphones) {
-        activity.value = Activity()
         memory.choose(headphones.address)
+        // Only now: a request that starts before still talks to the previous ones.
+        activity.value = Activity()
         checkConnection()
         refresh()
     }
@@ -100,27 +115,33 @@ class NoiseController(
     suspend fun checkConnection(): Boolean = connectionCheck.withLock {
         val before = isConnected.value
         val now = areHeadphonesConnected()
-        // They come back at another level, and an earlier failure no longer means anything then.
-        if (!now) memory.forgetLevel()
-        if (now && before == false) activity.update { it.copy(problem = null) }
+        // Headphones that come back do so at another level, and an earlier failure no longer means anything.
+        if (now != (before ?: true)) {
+            memory.forgetLevel()
+            if (now) activity.update { it.copy(problem = null) }
+        }
         isConnected.value = now
         redraw()
         now && activity.value.request == null && (before != true || memory.level.first() == null)
     }
 
-    private suspend fun perform(request: Request, isExpected: Boolean = true, ask: (BmapSession) -> NoiseLevel) {
+    private suspend fun perform(request: Request, ask: (BmapSession) -> NoiseLevel) {
         var problem: Problem? = null
         try {
             redraw()
             exchange.withLock {
+                val wasConnected = isConnected.value == true
                 if (request.isLatest()) problem = converse(request, ask)
+                val haveArrived = !wasConnected && isConnected.value == true
+                if (problem != null && haveArrived && request.isLatest()) problem = converse(request, ask)
                 // Who knows what happened to them.
-                if (problem != null && request.isLatest()) memory.forgetLevel()
+                if (problem != null) memory.forgetLevel()
             }
         } finally {
             withContext(NonCancellable) {
-                val message = problem.takeIf { isExpected }
-                activity.update { if (it.request === request) Activity(problem = message) else it }
+                activity.update { latest ->
+                    if (latest.request === request) Activity(problem = problem.takeIf { latest.isExpected }) else latest
+                }
                 redraw()
             }
         }

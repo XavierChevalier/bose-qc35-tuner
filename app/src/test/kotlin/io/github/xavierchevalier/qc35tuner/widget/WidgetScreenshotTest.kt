@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.core.graphics.createBitmap
 import androidx.core.util.SizeFCompat
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.xavierchevalier.qc35tuner.R
@@ -21,22 +22,22 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "fr-w411dp-h891dp-xhdpi", shadows = [RealAppWidgetHostView::class])
 class WidgetScreenshotTest {
+    private val widget = NoiseWidget(ApplicationProvider.getApplicationContext())
 
     @Test
     fun pill() = capture("widget-pill", NoiseState())
 
     @Test
-    fun icons() = capture("widget-icons", connected(level = NoiseLevel.OFF), NoiseWidget.ICONS)
+    fun icons() = capture("widget-icons", connected(level = NoiseLevel.OFF), widget.icons)
 
     @Test
-    fun iconsWithProblem() =
-        capture("widget-icons-problem", connected(problem = Problem.UNREACHABLE), NoiseWidget.ICONS)
+    fun iconsWithProblem() = capture("widget-icons-problem", connected(problem = Problem.UNREACHABLE), widget.icons)
 
     @Test
     fun names() = capture("widget-names", connected(level = NoiseLevel.HIGH))
 
     @Test
-    fun namesOnTwoCells() = capture("widget-names-small", connected(level = NoiseLevel.LOW), NoiseWidget.NAMES)
+    fun namesOnTwoCells() = capture("widget-names-small", connected(level = NoiseLevel.HIGH), widget.names)
 
     @Test
     @Config(qualifiers = "+night")
@@ -46,7 +47,7 @@ class WidgetScreenshotTest {
     fun problem() = capture("widget-problem", connected(problem = Problem.UNREACHABLE))
 
     @Test
-    fun title() = capture("widget-title", connected(level = NoiseLevel.LOW), NoiseWidget.NAMES_AND_TITLE)
+    fun title() = capture("widget-title", connected(level = NoiseLevel.HIGH), widget.namesAndTitle)
 
     @Test
     @Config(sdk = [30])

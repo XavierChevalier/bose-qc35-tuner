@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
 
-// Names and icons shared by the app and the widget.
+// Names and icons of the levels. widget.xml and widget_preview.xml name them again: a layout cannot call this code.
 
 @get:StringRes
 val NoiseLevel.label: Int

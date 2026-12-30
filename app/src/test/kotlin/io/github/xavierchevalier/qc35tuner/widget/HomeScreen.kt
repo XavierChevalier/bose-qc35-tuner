@@ -19,8 +19,7 @@ import androidx.core.view.drawToBitmap
 import io.github.xavierchevalier.qc35tuner.R
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import java.time.Duration
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Implements
@@ -54,8 +53,8 @@ class HomeScreen(private val size: SizeFCompat) {
     }
 
     fun show(state: NoiseState) {
-        val drawing = NoiseWidget.SIZES.last { it.width <= size.width && it.height <= size.height }
-        host.receive(NoiseWidget(activity).draw(state, drawing))
+        val widget = NoiseWidget(activity)
+        host.receive(widget.draw(state, widget.sizes.last { it.width <= size.width && it.height <= size.height }))
         // While a frame is due, Android keeps the result of background work for after it.
         advance(FRAME)
     }
@@ -87,10 +86,8 @@ class HomeScreen(private val size: SizeFCompat) {
 
 /** Updates widgets like the launcher of Android: prepared in the background, on a thread without a looper. */
 private class LauncherHostView(context: Context) : AppWidgetHostView(context) {
-    private val background = Executors.newSingleThreadExecutor()
-
     init {
-        setExecutor(background)
+        setExecutor { task -> thread(block = task::run).join() }
         val receiver = ComponentName(context, NoiseWidgetReceiver::class.java)
         val info = AppWidgetProviderInfo().apply { provider = receiver }
         AppWidgetProviderInfo::class.java.getDeclaredField("providerInfo").apply { isAccessible = true }
@@ -109,7 +106,6 @@ private class LauncherHostView(context: Context) : AppWidgetHostView(context) {
         } finally {
             parcel.recycle()
         }
-        background.submit { }.get(10, TimeUnit.SECONDS)
         shadowOf(Looper.getMainLooper()).idle()
     }
 }
