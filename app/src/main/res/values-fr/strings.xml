@@ -9,7 +9,7 @@
     <string name="level_off_effect">Vous entendez tout autour de vous</string>
     <string name="level_unknown_effect">Choisissez un niveau de réduction de bruit</string>
     <string name="level_applying">Réglage en cours…</string>
-    <string name="level_active">actif</string>
+    <string name="level_active">niveau actuel</string>
     <string name="connecting">Connexion…</string>
     <string name="connecting_effect">Lecture du niveau de votre casque</string>
     <string name="noise_cancelling">Réduction de bruit</string>

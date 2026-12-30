@@ -18,7 +18,7 @@ class ManifestTest {
     private val manifest = app.packageManager.getPackageInfo(
         app.packageName,
         PackageManager.GET_PERMISSIONS or PackageManager.GET_ACTIVITIES or PackageManager.GET_RECEIVERS or
-            PackageManager.GET_SERVICES or PackageManager.GET_PROVIDERS
+            PackageManager.GET_SERVICES or PackageManager.GET_PROVIDERS or PackageManager.MATCH_DISABLED_COMPONENTS
     )
 
     @Test

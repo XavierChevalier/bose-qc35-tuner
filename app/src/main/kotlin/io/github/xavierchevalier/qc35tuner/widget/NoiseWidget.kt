@@ -24,7 +24,8 @@ import io.github.xavierchevalier.qc35tuner.ui.MainActivity
  * same one, and sets again everything that another may have changed.
  */
 class NoiseWidget(private val context: Context) {
-    private val fontScale = context.resources.configuration.fontScale
+    /** Each size must contain the previous one, even with small fonts: otherwise a wide widget would lose its names. */
+    private val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
 
     /** What the longest names and problems take, with 6 dp on each side. */
     private val textWidth = 12 + 118 * fontScale
@@ -33,7 +34,7 @@ class NoiseWidget(private val context: Context) {
     val names = SizeFCompat(textWidth, 36 + 24 * fontScale)
     val namesAndTitle = SizeFCompat(textWidth, 36 + 60 * fontScale)
 
-    /** The launcher picks the largest of these sizes that fits in the cells of the widget. */
+    /** The launcher picks the closest of these sizes that fits in the cells of the widget. */
     val sizes = listOf(icons, names, namesAndTitle)
 
     /** Updates every copy of the widget on the home screen. */

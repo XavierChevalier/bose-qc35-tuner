@@ -20,7 +20,7 @@ Il faut un téléphone sous Android 8.0 ou plus récent, et un QC35 ou QC35 II d
 
 1. Ouvrez l'application et autorisez l'accès aux appareils à proximité (demandé à partir d'Android 12).
 2. Choisissez un niveau.
-3. Touchez « Ajouter le widget » pour retrouver les trois boutons sur l'écran d'accueil. Un appui long permet d'en changer la taille : dans la plus petite, il ne reste que les icônes.
+3. Touchez « Ajouter le widget » pour retrouver les trois boutons sur l'écran d'accueil. Un appui long permet d'en changer la taille. Si la place manque, il ne reste que les icônes.
 
 Tant que le casque n'est pas connecté, toucher la pastille ouvre l'application.
 

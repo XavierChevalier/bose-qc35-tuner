@@ -18,7 +18,9 @@ import io.github.xavierchevalier.qc35tuner.QC35
 import io.github.xavierchevalier.qc35tuner.SPEAKER
 import io.github.xavierchevalier.qc35tuner.headphones.Headphones
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -30,6 +32,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowBluetoothAdapter
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class BondedHeadphonesDirectoryTest {
 
@@ -131,6 +134,7 @@ class BondedHeadphonesDirectoryTest {
         val slowAdapter = Shadow.extract<SlowBluetoothAdapter>(adapter)
 
         assertThat(directory.isConnected(QC35)).isNull()
+        assertThat(currentTime).isAtMost(3_000)
 
         val music = Shadow.newInstanceOf(BluetoothA2dp::class.java)
         slowAdapter.listener?.onServiceConnected(BluetoothProfile.A2DP, music)

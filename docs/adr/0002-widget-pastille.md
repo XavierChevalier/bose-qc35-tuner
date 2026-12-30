@@ -30,7 +30,7 @@ Règles à respecter dans `NoiseWidget` :
 - l'application ne modifie jamais la déclaration de ses composants pendant son fonctionnement, car Android redessine alors ses widgets à partir de rien (voir plus bas) ;
 - le panneau garde l'identifiant `@android:id/background` et `clipToOutline`, sinon les lanceurs d'Android 12 et suivants rognent le widget dès le début du repli.
 
-`NoiseWidgetTest` vérifie ces règles avec le code d'Android qui reçoit les mises à jour, image par image.
+`NoiseWidgetTest` vérifie le résultat avec le code d'Android qui reçoit les mises à jour, image par image. Pour les composants, `ManifestTest` ne surveille que le récepteur de WorkManager.
 
 ## Savoir si le casque est connecté
 

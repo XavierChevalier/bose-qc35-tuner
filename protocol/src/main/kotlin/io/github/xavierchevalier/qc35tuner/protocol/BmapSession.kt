@@ -51,7 +51,11 @@ public class BmapSession private constructor(private val connection: BmapConnect
         private val NOISE_CANCELLING = BmapAddress(0x01, 0x06)
         private const val MAX_PACKETS_PER_ANSWER = 32
 
-        /** Performs the handshake without which a QC35 ignores every other request. */
+        /**
+         * Performs the handshake.
+         *
+         * Sources disagree on whether a QC35 needs it, but only the control channel answers it.
+         */
         public fun open(connection: BmapConnection): BmapSession = BmapSession(connection).apply {
             request(BmapPacket(PROTOCOL_VERSION, BmapOperator.GET))
         }

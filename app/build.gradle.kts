@@ -38,8 +38,8 @@ android {
     lint {
         warningsAsErrors = true
         abortOnError = true
-        // These fail a build when somebody else publishes a release. Dependabot reports the same thing in a pull request.
-        disable += listOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+        // These fail a build when somebody else publishes a release: a library, or a version of Android.
+        disable += listOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable", "OldTargetApi")
     }
 
     testOptions {

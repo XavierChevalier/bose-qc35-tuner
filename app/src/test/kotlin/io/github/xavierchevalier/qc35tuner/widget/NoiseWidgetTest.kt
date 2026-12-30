@@ -136,7 +136,7 @@ class NoiseWidgetTest {
     @Test
     @Config(sdk = [37], qualifiers = "fr")
     fun `never cuts a text, whatever the size of the font`() {
-        listOf(1f, 1.15f, 1.3f, 2f).forEach { scale ->
+        listOf(0.8f, 1f, 1.15f, 1.3f, 2f).forEach { scale ->
             RuntimeEnvironment.setFontScale(scale)
             val sizes = NoiseWidget(app).sizes + SizeFCompat(130f, 102f) + SizeFCompat(203f, 102f)
             listOf(low, connected(problem = Problem.UNREACHABLE)).forEach { state ->
