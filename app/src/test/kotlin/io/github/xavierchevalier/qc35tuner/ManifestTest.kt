@@ -48,12 +48,12 @@ class ManifestTest {
             }
             .map { it.name.substringAfterLast('.') }
 
-        assertThat(exposed - TEST_ONLY).containsExactly("MainActivity", "HeadphonesDisconnectedReceiver")
+        assertThat(exposed - TEST_ONLY).containsExactly("MainActivity", "HeadphonesConnectionReceiver")
         assertThat(manifest.providers.orEmpty().filter { it.exported }).isEmpty()
     }
 
     private companion object {
-        /** Hosts for Compose tests and previews, in debug builds only. */
-        val TEST_ONLY = setOf("ComponentActivity", "PreviewActivity")
+        /** Hosts Compose tests, in debug builds only. */
+        val TEST_ONLY = setOf("ComponentActivity")
     }
 }

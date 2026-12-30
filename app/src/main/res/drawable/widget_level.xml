@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:enterFadeDuration="150"
+    android:exitFadeDuration="150">
+    <item android:state_enabled="true">
+        <shape>
+            <corners android:radius="@dimen/widget_button_radius" />
+            <solid android:color="@color/widget_primary" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <corners android:radius="@dimen/widget_button_radius" />
+            <solid android:color="@android:color/transparent" />
+        </shape>
+    </item>
+</selector>

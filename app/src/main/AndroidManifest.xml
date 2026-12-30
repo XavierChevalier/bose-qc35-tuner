@@ -25,7 +25,8 @@
 
         <activity
             android:name=".ui.MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -38,17 +39,20 @@
             android:label="@string/noise_cancelling">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/noise_widget_info" />
         </receiver>
 
-        <!-- Exported because Bluetooth runs under its own user. Only the system may send this action. -->
+        <!-- Exported because Bluetooth runs under its own user. Only the system may send these actions. -->
         <receiver
-            android:name=".widget.HeadphonesDisconnectedReceiver"
+            android:name=".widget.HeadphonesConnectionReceiver"
             android:exported="true">
             <intent-filter>
+                <action android:name="android.bluetooth.a2dp.profile.action.ACTIVE_DEVICE_CHANGED" />
+                <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
                 <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
         </receiver>

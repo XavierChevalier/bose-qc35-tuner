@@ -1,5 +1,6 @@
 package io.github.xavierchevalier.qc35tuner.ui
 
+import androidx.lifecycle.ViewModelStore
 import com.google.common.truth.Truth.assertThat
 import io.github.xavierchevalier.qc35tuner.AppContainer
 import io.github.xavierchevalier.qc35tuner.FakeDirectory
@@ -7,6 +8,7 @@ import io.github.xavierchevalier.qc35tuner.FakeLink
 import io.github.xavierchevalier.qc35tuner.FakeMemory
 import io.github.xavierchevalier.qc35tuner.QC35
 import io.github.xavierchevalier.qc35tuner.SPEAKER
+import io.github.xavierchevalier.qc35tuner.connected
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
@@ -32,7 +34,7 @@ class NoiseViewModelTest {
     private val link = FakeLink(level = NoiseLevel.HIGH)
     private val viewModel by lazy {
         AppContainer(directory, memory, link, onStateChanged = {})
-            .run { NoiseViewModel(directory, memory, selector, controller) }
+            .run { NoiseViewModel(directory, selector, controller) }
     }
 
     @Before
@@ -48,7 +50,7 @@ class NoiseViewModelTest {
         viewModel.onResume()
 
         assertThat(viewModel.state.value)
-            .isEqualTo(ScreenState.Controlling(QC35, NoiseState(level = NoiseLevel.HIGH)))
+            .isEqualTo(ScreenState.Controlling(QC35, connected(level = NoiseLevel.HIGH)))
     }
 
     @Test
@@ -59,7 +61,7 @@ class NoiseViewModelTest {
 
         assertThat(link.level).isEqualTo(NoiseLevel.OFF)
         assertThat(viewModel.state.value)
-            .isEqualTo(ScreenState.Controlling(QC35, NoiseState(level = NoiseLevel.OFF)))
+            .isEqualTo(ScreenState.Controlling(QC35, connected(level = NoiseLevel.OFF)))
     }
 
     @Test
@@ -110,8 +112,56 @@ class NoiseViewModelTest {
         assertThat(viewModel.state.value)
             .isEqualTo(ScreenState.ChoosingHeadphones(listOf(QC35, SPEAKER), canCancel = true))
 
-        viewModel.onResume()
+        viewModel.returnToControls()
         assertThat(viewModel.state.value).isInstanceOf(ScreenState.Controlling::class.java)
+    }
+
+    @Test
+    fun `keeps the choice open, up to date, when the app comes back to the front`() = observing {
+        viewModel.onResume()
+        viewModel.chooseAgain()
+        directory.devices = listOf(QC35, SPEAKER)
+
+        viewModel.onResume()
+
+        assertThat(viewModel.state.value)
+            .isEqualTo(ScreenState.ChoosingHeadphones(listOf(QC35, SPEAKER), canCancel = true))
+    }
+
+    @Test
+    fun `does not pretend that nothing is paired when Bluetooth is off`() = observing {
+        viewModel.onResume()
+        directory.problem = Problem.BLUETOOTH_OFF
+
+        viewModel.chooseAgain()
+
+        assertThat(viewModel.state.value).isEqualTo(ScreenState.BluetoothOff)
+    }
+
+    @Test
+    fun `leaves the permission screen as soon as the permission is granted`() = observing {
+        directory.problem = Problem.PERMISSION_MISSING
+        viewModel.onResume()
+        viewModel.select(NoiseLevel.LOW)
+        directory.problem = null
+        link.holdAnswers()
+
+        viewModel.onResume()
+
+        assertThat(viewModel.state.value).isEqualTo(ScreenState.Controlling(QC35, connected(isReading = true)))
+        link.answer()
+    }
+
+    @Test
+    fun `applies the tapped level even if the screen closes at once`() = observing {
+        val store = ViewModelStore().apply { put("screen", viewModel) }
+        link.holdAnswers()
+        viewModel.select(NoiseLevel.OFF)
+
+        store.clear()
+        link.answer()
+
+        assertThat(link.applied).containsExactly(NoiseLevel.OFF)
     }
 
     @Test
@@ -121,7 +171,7 @@ class NoiseViewModelTest {
         viewModel.onResume()
 
         assertThat(viewModel.state.value)
-            .isEqualTo(ScreenState.Controlling(QC35, NoiseState(problem = Problem.UNREACHABLE)))
+            .isEqualTo(ScreenState.Controlling(QC35, connected(problem = Problem.UNREACHABLE)))
     }
 
     private fun observing(test: suspend TestScope.() -> Unit) = runTest(dispatcher) {

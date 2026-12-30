@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import io.github.xavierchevalier.qc35tuner.QC35
@@ -21,6 +22,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class NoiseScreenTest {
@@ -58,18 +60,35 @@ class NoiseScreenTest {
     }
 
     @Test
-    fun `explains a failure, marks no level and offers to retry`() {
+    fun `explains a failure and offers to retry`() {
         var retries = 0
         show(
-            controlling(NoiseState(level = NoiseLevel.HIGH, problem = Problem.UNREACHABLE)),
+            controlling(NoiseState(problem = Problem.UNREACHABLE)),
             NoiseScreenActions(onRetry = { retries++ })
         )
 
         compose.onNodeWithText("Headphones out of reach").assertIsDisplayed()
-        level("High").assertIsNotSelected()
         compose.onNodeWithText("Retry").performClick()
 
         assertThat(retries).isEqualTo(1)
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-land")
+    fun `keeps the retry button within reach on a phone in landscape`() {
+        var retries = 0
+        show(controlling(NoiseState(problem = Problem.UNREACHABLE)), NoiseScreenActions(onRetry = { retries++ }))
+
+        compose.onNodeWithText("Retry").performScrollTo().assertIsDisplayed().performClick()
+
+        assertThat(retries).isEqualTo(1)
+    }
+
+    @Test
+    fun `says that it is connecting while the level is unknown`() {
+        show(controlling(NoiseState(isReading = true)))
+
+        compose.onNodeWithText("Connecting…").assertIsDisplayed()
     }
 
     @Test
@@ -83,6 +102,19 @@ class NoiseScreenTest {
         compose.onNodeWithText(SPEAKER.name).performClick()
 
         assertThat(picked).containsExactly(SPEAKER)
+    }
+
+    @Test
+    fun `offers to pair other headphones than the listed ones`() {
+        var openings = 0
+        show(
+            ScreenState.ChoosingHeadphones(listOf(SPEAKER), canCancel = false),
+            NoiseScreenActions(onOpenBluetoothSettings = { openings++ })
+        )
+
+        compose.onNodeWithText("Bluetooth settings").performClick()
+
+        assertThat(openings).isEqualTo(1)
     }
 
     @Test
@@ -120,6 +152,16 @@ class NoiseScreenTest {
         compose.onNodeWithText("Allow").performClick()
 
         assertThat(requests).isEqualTo(1)
+    }
+
+    @Test
+    fun `offers the settings of the app once Android no longer asks`() {
+        var openings = 0
+        show(ScreenState.PermissionNeeded, NoiseScreenActions(onOpenAppSettings = { openings++ }))
+
+        compose.onNodeWithText("Open the settings").performClick()
+
+        assertThat(openings).isEqualTo(1)
     }
 
     @Test

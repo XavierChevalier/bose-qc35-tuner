@@ -1,195 +1,139 @@
 package io.github.xavierchevalier.qc35tuner.widget
 
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
-import android.os.Build
-import androidx.annotation.DrawableRes
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.glance.ColorFilter
-import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.LocalContext
-import androidx.glance.LocalSize
-import androidx.glance.action.Action
-import androidx.glance.action.actionParametersOf
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.CircularProgressIndicator
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.appWidgetBackground
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
-import androidx.glance.background
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.Row
-import androidx.glance.layout.RowScope
-import androidx.glance.layout.fillMaxHeight
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.padding
-import androidx.glance.layout.size
-import androidx.glance.material3.ColorProviders
-import androidx.glance.semantics.contentDescription
-import androidx.glance.semantics.semantics
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
+import android.content.Intent
+import android.view.View
+import android.widget.RemoteViews
+import androidx.annotation.IdRes
+import androidx.core.content.getSystemService
+import androidx.core.util.SizeFCompat
+import androidx.core.widget.updateAppWidget
 import io.github.xavierchevalier.qc35tuner.R
-import io.github.xavierchevalier.qc35tuner.container
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
-import io.github.xavierchevalier.qc35tuner.headphones.Problem
-import io.github.xavierchevalier.qc35tuner.icon
 import io.github.xavierchevalier.qc35tuner.label
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
-import io.github.xavierchevalier.qc35tuner.ui.DarkColors
-import io.github.xavierchevalier.qc35tuner.ui.LightColors
 import io.github.xavierchevalier.qc35tuner.ui.MainActivity
-import kotlinx.coroutines.flow.first
 
-/** Three buttons on the home screen, one per level. */
-class NoiseWidget : GlanceAppWidget() {
+/**
+ * Draws the widget: a pill while the headphones are away, three buttons once they are connected.
+ *
+ * The launcher only plays the transition between two drawings of the same layout. So every state and every size uses the
+ * same one, and sets again everything that another may have changed.
+ */
+class NoiseWidget(private val context: Context) {
 
-    override val sizeMode = SizeMode.Responsive(setOf(COMPACT, REGULAR, TALL))
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val states = context.container.controller.state
-        val current = states.first()
-        provideContent {
-            val state by states.collectAsState(current)
-            NoiseWidgetTheme { NoiseWidgetContent(state) }
-        }
+    /** Updates every copy of the widget on the home screen. */
+    fun redraw(state: NoiseState) {
+        val manager = context.getSystemService<AppWidgetManager>() ?: return
+        manager.getAppWidgetIds(ComponentName(context, NoiseWidgetReceiver::class.java))
+            // The user may be removing it.
+            .filter { id -> manager.getAppWidgetInfo(id) != null }
+            .forEach { id -> manager.updateAppWidget(id, SIZES) { size -> draw(state, size) } }
     }
+
+    /** @param size one of [SIZES]. */
+    fun draw(state: NoiseState, size: SizeFCompat): RemoteViews =
+        RemoteViews(context.packageName, R.layout.widget).apply {
+            unfold(state.isConnected)
+            setOnClickPendingIntent(R.id.pill, openApp())
+
+            val hasProblem = state.problem != null
+            val hasProblemText = hasProblem && size != ICONS
+            show(R.id.title, !hasProblem && size == NAMES_AND_TITLE)
+            show(R.id.problem, hasProblemText)
+            state.problem?.let { setTextViewText(R.id.problem, context.getString(it.label)) }
+            show(R.id.problem_icon, hasProblem && !hasProblemText)
+            // The text of the problem takes the place of the names, unless there is room for both.
+            val hasNames = size == NAMES_AND_TITLE || (size == NAMES && !hasProblem)
+            BUTTONS.forEach { drawButton(it, state, hasNames) }
+        }
+
+    /** The order matters: Android skips the fading of a view that is not visible yet, or not any more. */
+    private fun RemoteViews.unfold(isUnfolded: Boolean) {
+        if (isUnfolded) show(R.id.controls, true)
+        setBoolean(R.id.content, SET_ENABLED, isUnfolded)
+        setBoolean(R.id.pill, SET_ENABLED, !isUnfolded)
+        if (!isUnfolded) show(R.id.controls, false)
+    }
+
+    private fun RemoteViews.drawButton(button: Button, state: NoiseState, hasNames: Boolean) {
+        val isPending = state.pending == button.level
+        val isSelected = (state.pending ?: state.level) == button.level
+        setOnClickPendingIntent(button.root, NoiseWidgetReceiver.selection(context, button.level))
+        setContentDescription(button.root, button.level.describe(state, isSelected))
+        setBoolean(button.chip, SET_ENABLED, isSelected)
+        show(button.icon, !isPending)
+        show(button.progress, isPending)
+        show(button.name, hasNames)
+    }
+
+    /** What a screen reader says of a button, which looks alone would otherwise tell. */
+    private fun NoiseLevel.describe(state: NoiseState, isSelected: Boolean): String {
+        val name = context.getString(R.string.noise_cancelling_level, context.getString(label))
+        val detail = when {
+            state.pending == this -> R.string.level_applying
+            isSelected -> R.string.level_active
+            else -> state.problem?.label
+        }
+        return if (detail == null) name else "$name, ${context.getString(detail)}"
+    }
+
+    private fun openApp(): PendingIntent = PendingIntent.getActivity(
+        context,
+        0,
+        Intent(context, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    private fun RemoteViews.show(@IdRes view: Int, isVisible: Boolean) =
+        setViewVisibility(view, if (isVisible) View.VISIBLE else View.GONE)
+
+    private class Button(
+        val level: NoiseLevel,
+        @param:IdRes val root: Int,
+        @param:IdRes val chip: Int,
+        @param:IdRes val icon: Int,
+        @param:IdRes val progress: Int,
+        @param:IdRes val name: Int
+    )
 
     companion object {
-        /** Icons only. */
-        val COMPACT = DpSize(width = 110.dp, height = 40.dp)
+        // The launcher picks the largest of these sizes that fits in the cells of the widget.
+        val ICONS = SizeFCompat(110f, 40f)
+        val NAMES = SizeFCompat(150f, 60f)
+        val NAMES_AND_TITLE = SizeFCompat(150f, 96f)
+        val SIZES = listOf(ICONS, NAMES, NAMES_AND_TITLE)
 
-        /** Icons and names. */
-        val REGULAR = DpSize(width = 180.dp, height = 60.dp)
+        private const val SET_ENABLED = "setEnabled"
 
-        /** Icons, names and a line of status. */
-        val TALL = DpSize(width = 180.dp, height = 100.dp)
-    }
-}
-
-class NoiseWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget = NoiseWidget()
-}
-
-/** Follows the colours of the wallpaper where Android offers them, like the app. */
-@Composable
-internal fun NoiseWidgetTheme(content: @Composable () -> Unit) {
-    val hasDynamicColors = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    GlanceTheme(if (hasDynamicColors) GlanceTheme.colors else ColorProviders(LightColors, DarkColors), content)
-}
-
-@Composable
-internal fun NoiseWidgetContent(state: NoiseState) {
-    val context = LocalContext.current
-    val size = LocalSize.current
-    val isTall = size.height >= NoiseWidget.TALL.height
-    val isCompact = size.width < NoiseWidget.REGULAR.width || size.height < NoiseWidget.REGULAR.height
-    val status = state.problem?.label
-    Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .cornerRadius(24.dp)
-            .shape(R.drawable.widget_panel, GlanceTheme.colors.widgetBackground)
-            .padding(6.dp)
-    ) {
-        if (isTall || (status != null && !isCompact)) {
-            Text(
-                text = context.getString(status ?: R.string.noise_cancelling),
-                modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
-                style = TextStyle(
-                    color = if (status == null) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.error,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                ),
-                maxLines = 1
+        private val BUTTONS = listOf(
+            Button(
+                NoiseLevel.HIGH,
+                R.id.level_high,
+                R.id.level_high_chip,
+                R.id.level_high_icon,
+                R.id.level_high_progress,
+                R.id.level_high_name
+            ),
+            Button(
+                NoiseLevel.LOW,
+                R.id.level_low,
+                R.id.level_low_chip,
+                R.id.level_low_icon,
+                R.id.level_low_progress,
+                R.id.level_low_name
+            ),
+            Button(
+                NoiseLevel.OFF,
+                R.id.level_off,
+                R.id.level_off_chip,
+                R.id.level_off_icon,
+                R.id.level_off_progress,
+                R.id.level_off_name
             )
-        }
-        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-            NoiseLevel.entries.forEach { level ->
-                LevelButton(
-                    level = level,
-                    state = state,
-                    // The only sign of a problem when there is no room to name it.
-                    isAlert = isCompact && status != null,
-                    showLabel = !isCompact && (isTall || status == null)
-                )
-            }
-        }
+        )
     }
-}
-
-@Composable
-private fun RowScope.LevelButton(level: NoiseLevel, state: NoiseState, isAlert: Boolean, showLabel: Boolean) {
-    val context = LocalContext.current
-    val name = context.getString(level.label)
-    val isPending = state.pending == level
-    val isSelected = isPending || (state.pending == null && state.problem == null && state.level == level)
-    val content = when {
-        isSelected -> GlanceTheme.colors.onPrimary
-        isAlert -> GlanceTheme.colors.error
-        else -> GlanceTheme.colors.onSurface
-    }
-
-    Column(
-        modifier = GlanceModifier
-            .defaultWeight()
-            .fillMaxHeight()
-            .then(
-                if (isSelected) {
-                    GlanceModifier.shape(R.drawable.widget_button, GlanceTheme.colors.primary)
-                } else {
-                    GlanceModifier
-                }
-            )
-            .clickable(state.actionFor(level))
-            .semantics { contentDescription = context.getString(R.string.noise_cancelling_level, name) },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(modifier = GlanceModifier.size(24.dp), contentAlignment = Alignment.Center) {
-            if (isPending) {
-                CircularProgressIndicator(modifier = GlanceModifier.size(20.dp), color = content)
-            } else {
-                Image(ImageProvider(level.icon), contentDescription = null, colorFilter = ColorFilter.tint(content))
-            }
-        }
-        if (showLabel) {
-            Text(
-                name,
-                style = TextStyle(color = content, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                maxLines = 1
-            )
-        }
-    }
-}
-
-/** Rounded corners for every Android version: Glance only clips to a radius from Android 12. */
-private fun GlanceModifier.shape(@DrawableRes shape: Int, color: ColorProvider): GlanceModifier =
-    background(ImageProvider(shape), colorFilter = ColorFilter.tint(color))
-
-/** What only the app can solve opens the app; everything else is worth another try. */
-private fun NoiseState.actionFor(level: NoiseLevel): Action = when (problem) {
-    Problem.PERMISSION_MISSING, Problem.BLUETOOTH_OFF, Problem.NO_HEADPHONES -> actionStartActivity<MainActivity>()
-
-    Problem.UNREACHABLE, Problem.UNSUPPORTED, null ->
-        actionRunCallback<SelectLevelAction>(actionParametersOf(SelectLevelAction.LEVEL to level.name))
 }

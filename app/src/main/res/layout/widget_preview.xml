@@ -1,47 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- What the list of widgets of the launcher shows: the unfolded widget. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_panel"
-    android:backgroundTint="@color/widget_preview_surface"
+    android:baselineAligned="false"
     android:orientation="horizontal"
-    android:padding="6dp">
+    android:padding="@dimen/widget_padding"
+    tools:ignore="UseCompoundDrawables">
 
-    <TextView
+    <LinearLayout
+        style="@style/Widget.Tuner.Level.Chip"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:background="@drawable/widget_button"
-        android:backgroundTint="@color/widget_preview_primary"
-        android:drawableTop="@drawable/ic_level_high"
-        android:drawableTint="@color/widget_preview_on_primary"
-        android:gravity="center"
-        android:paddingVertical="8dp"
-        android:text="@string/level_high"
-        android:textColor="@color/widget_preview_on_primary"
-        android:textSize="13sp" />
+        android:layout_weight="1">
 
-    <TextView
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:drawableTop="@drawable/ic_level_low"
-        android:drawableTint="@color/widget_preview_on_surface"
-        android:gravity="center"
-        android:paddingVertical="8dp"
-        android:text="@string/level_low"
-        android:textColor="@color/widget_preview_on_surface"
-        android:textSize="13sp" />
+        <ImageView
+            style="@style/Widget.Tuner.Level.Icon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_level_high" />
 
-    <TextView
+        <TextView
+            style="@style/Widget.Tuner.Level.Name"
+            android:text="@string/level_high" />
+    </LinearLayout>
+
+    <LinearLayout
+        style="@style/Widget.Tuner.Level.Chip"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
         android:layout_weight="1"
-        android:drawableTop="@drawable/ic_level_off"
-        android:drawableTint="@color/widget_preview_on_surface"
-        android:gravity="center"
-        android:paddingVertical="8dp"
-        android:text="@string/level_off"
-        android:textColor="@color/widget_preview_on_surface"
-        android:textSize="13sp" />
+        android:background="@null">
+
+        <ImageView
+            style="@style/Widget.Tuner.Level.Icon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_level_low"
+            android:tint="@color/widget_on_surface" />
+
+        <TextView
+            style="@style/Widget.Tuner.Level.Name"
+            android:text="@string/level_low"
+            android:textColor="@color/widget_on_surface" />
+    </LinearLayout>
+
+    <LinearLayout
+        style="@style/Widget.Tuner.Level.Chip"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:background="@null">
+
+        <ImageView
+            style="@style/Widget.Tuner.Level.Icon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_level_off"
+            android:tint="@color/widget_on_surface" />
+
+        <TextView
+            style="@style/Widget.Tuner.Level.Name"
+            android:text="@string/level_off"
+            android:textColor="@color/widget_on_surface" />
+    </LinearLayout>
 </LinearLayout>

@@ -8,7 +8,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -18,59 +20,122 @@ import kotlinx.coroutines.withContext
  *
  * There is a single instance per process, shared by the app and the widget: the headphones accept one connection.
  *
- * @param onStateChanged tells surfaces that do not observe [state], such as the widget, to redraw.
+ * @param onStateChanged draws the surfaces that do not observe [state], such as the widget.
  */
 class NoiseController(
     private val directory: HeadphonesDirectory,
     private val selector: HeadphonesSelector,
     private val link: HeadphonesLink,
     private val memory: HeadphonesMemory,
-    private val onStateChanged: suspend () -> Unit
+    private val onStateChanged: suspend (NoiseState) -> Unit
 ) {
-    private data class Activity(val pending: NoiseLevel? = null, val problem: Problem? = null)
+    /**
+     * Something asked to the headphones. Compared by identity: two taps on the same level are two requests.
+     *
+     * @param level to apply, or null to only read the current one.
+     */
+    private class Request(val level: NoiseLevel?)
+
+    /** The latest [request], if it is still running, or how it failed. */
+    private data class Activity(val request: Request? = null, val problem: Problem? = null)
 
     private val activity = MutableStateFlow(Activity())
-    private val exchange = Mutex()
 
-    val state: Flow<NoiseState> = combine(memory.level, activity) { level, (pending, problem) ->
-        NoiseState(level, pending, problem)
-    }
+    /** Null until it is checked for the first time in this process. */
+    private val isConnected = MutableStateFlow<Boolean?>(null)
+
+    private val exchange = Mutex()
+    private val connectionCheck = Mutex()
+    private val drawing = Mutex()
+
+    val state: Flow<NoiseState> =
+        combine(memory.level, activity, isConnected) { level, (request, problem), isConnected ->
+            NoiseState(
+                level = level,
+                pending = request?.level,
+                isReading = request != null && request.level == null,
+                problem = problem,
+                isConnected = isConnected == true
+            )
+        }
 
     /** Shows [level] as being applied, before [select] gets a chance to run. */
     suspend fun announce(level: NoiseLevel) {
-        activity.value = Activity(pending = level)
-        onStateChanged()
+        activity.value = Activity(Request(level))
+        redraw()
     }
 
-    /** Applies [level], unless another one is requested while waiting for the previous exchange. */
+    /** Applies [level], unless something else is requested while waiting for the previous exchange. */
     suspend fun select(level: NoiseLevel) {
-        announce(level)
+        val request = Request(level)
+        activity.value = Activity(request)
+        perform(request) { session -> session.setNoiseLevel(level) }
+    }
+
+    /**
+     * Asks the headphones for their level, unless a running request is about to tell it.
+     *
+     * @param isExpected whether the user waits for the answer. If not, a failure does not deserve a message.
+     */
+    suspend fun refresh(isExpected: Boolean = true) {
+        val request = Request(level = null)
+        val latest = activity.updateAndGet { if (it.request == null) Activity(request) else it }
+        if (latest.request === request) perform(request, isExpected, BmapSession::readNoiseLevel)
+    }
+
+    /** Controls [headphones] from now on. What was asked to the previous ones no longer matters. */
+    suspend fun choose(headphones: Headphones) {
+        activity.value = Activity()
+        memory.choose(headphones.address)
+        checkConnection()
+        refresh()
+    }
+
+    /**
+     * Looks whether the headphones are connected to this phone.
+     *
+     * @return whether they are and their level should be read: they have just arrived, or nobody knows what happened
+     *   to them before this process started.
+     */
+    suspend fun checkConnection(): Boolean = connectionCheck.withLock {
+        val before = isConnected.value
+        val now = areHeadphonesConnected()
+        // They come back at another level, and an earlier failure no longer means anything then.
+        if (!now) memory.forgetLevel()
+        if (now && before == false) activity.update { it.copy(problem = null) }
+        isConnected.value = now
+        redraw()
+        now && activity.value.request == null && (before != true || memory.level.first() == null)
+    }
+
+    private suspend fun perform(request: Request, isExpected: Boolean = true, ask: (BmapSession) -> NoiseLevel) {
+        var problem: Problem? = null
         try {
+            redraw()
             exchange.withLock {
-                if (activity.value.pending == level) {
-                    converse { session -> session.setNoiseLevel(level) }
-                }
+                if (request.isLatest()) problem = converse(request, ask)
+                // Who knows what happened to them.
+                if (problem != null && request.isLatest()) memory.forgetLevel()
             }
         } finally {
-            withContext(NonCancellable) { settle(level) }
+            withContext(NonCancellable) {
+                val message = problem.takeIf { isExpected }
+                activity.update { if (it.request === request) Activity(problem = message) else it }
+                redraw()
+            }
         }
+        // Android does not always tell that the headphones have left.
+        if (problem != null) checkConnection()
     }
 
-    /** Asks the headphones for their level, which their button changes without telling the phone. */
-    suspend fun refresh() {
-        exchange.withLock { converse(BmapSession::readNoiseLevel) }
-        onStateChanged()
-    }
-
-    /** The headphones at [address] went away. They may come back at another level, so the last one means nothing. */
-    suspend fun onDisconnected(address: String) {
-        memory.forgetLevel(address)
-        onStateChanged()
-    }
-
-    private suspend fun converse(request: (BmapSession) -> NoiseLevel) {
-        val problem = try {
-            exchangeWithHeadphones(request)
+    /** Returns what went wrong, or null. */
+    private suspend fun converse(request: Request, ask: (BmapSession) -> NoiseLevel): Problem? {
+        directory.blocker()?.let { return it }
+        val headphones = selector.current() ?: return Problem.NO_HEADPHONES
+        return try {
+            val level = link.converse(headphones, ask)
+            if (request.isLatest()) memory.rememberLevel(level)
+            null
         } catch (_: SecurityException) {
             Problem.PERMISSION_MISSING
         } catch (_: BmapException.Refused) {
@@ -78,18 +143,17 @@ class NoiseController(
         } catch (_: IOException) {
             Problem.UNREACHABLE
         }
-        activity.update { it.copy(problem = problem) }
     }
 
-    private suspend fun exchangeWithHeadphones(request: (BmapSession) -> NoiseLevel): Problem? {
-        directory.blocker()?.let { return it }
-        val headphones = selector.current() ?: return Problem.NO_HEADPHONES
-        memory.rememberLevel(headphones.address, link.converse(headphones, request))
-        return null
+    /** Trusts the last answer when Android does not give one. */
+    private suspend fun areHeadphonesConnected(): Boolean =
+        selector.current()?.let { directory.isConnected(it) ?: isConnected.value } ?: false
+
+    /** One at a time, so that the last drawing shows the last state. */
+    private suspend fun redraw() = drawing.withLock {
+        if (isConnected.value == null) isConnected.compareAndSet(null, areHeadphonesConnected())
+        onStateChanged(state.first())
     }
 
-    private suspend fun settle(level: NoiseLevel) {
-        activity.update { if (it.pending == level) it.copy(pending = null) else it }
-        onStateChanged()
-    }
+    private fun Request.isLatest() = activity.value.request === this
 }

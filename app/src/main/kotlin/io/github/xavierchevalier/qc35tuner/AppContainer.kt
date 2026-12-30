@@ -7,7 +7,6 @@ import androidx.core.content.getSystemService
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
-import androidx.glance.appwidget.updateAll
 import io.github.xavierchevalier.qc35tuner.bluetooth.BondedHeadphonesDirectory
 import io.github.xavierchevalier.qc35tuner.bluetooth.FixedChannelSocketFactory
 import io.github.xavierchevalier.qc35tuner.bluetooth.HeadphonesSocketFactory
@@ -18,6 +17,7 @@ import io.github.xavierchevalier.qc35tuner.headphones.HeadphonesLink
 import io.github.xavierchevalier.qc35tuner.headphones.HeadphonesMemory
 import io.github.xavierchevalier.qc35tuner.headphones.HeadphonesSelector
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseController
+import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.storage.DataStoreHeadphonesMemory
 import io.github.xavierchevalier.qc35tuner.widget.NoiseWidget
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +27,7 @@ class AppContainer(
     val directory: HeadphonesDirectory,
     val memory: HeadphonesMemory,
     link: HeadphonesLink,
-    onStateChanged: suspend () -> Unit
+    onStateChanged: suspend (NoiseState) -> Unit
 ) {
     val selector = HeadphonesSelector(directory, memory)
     val controller = NoiseController(directory, selector, link, memory, onStateChanged)
@@ -48,7 +48,7 @@ class AppContainer(
                     socketFactories = adapter?.let(::waysToReachQc35).orEmpty(),
                     dispatcher = Dispatchers.IO
                 ),
-                onStateChanged = { NoiseWidget().updateAll(context) }
+                onStateChanged = { state -> NoiseWidget(context).redraw(state) }
             )
         }
 

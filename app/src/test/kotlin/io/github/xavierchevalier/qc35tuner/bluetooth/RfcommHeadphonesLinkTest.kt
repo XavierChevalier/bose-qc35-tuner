@@ -9,6 +9,7 @@ import io.github.xavierchevalier.qc35tuner.protocol.BmapSession
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
 import java.io.IOException
 import java.io.InputStream
+import java.io.SequenceInputStream
 import java.util.concurrent.CountDownLatch
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -17,10 +18,16 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertThrows
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 
 /** Sockets block for real here, but only until they are closed: no test depends on how fast it runs. */
 class RfcommHeadphonesLinkTest {
+
+    /** A socket that is never closed would block for ever. */
+    @get:Rule
+    val timeout: Timeout = Timeout.seconds(30)
 
     @Test
     fun `answers through the first way that works`() {
@@ -52,6 +59,15 @@ class RfcommHeadphonesLinkTest {
 
         assertThat(level).isEqualTo(NoiseLevel.HIGH)
         assertThat(silent.isClosed).isTrue()
+    }
+
+    @Test
+    fun `does not wait for ever when the headphones stop answering after the greeting`() {
+        val dying = FakeSocket(isSilentAfterGreeting = true)
+        val timing = TIMING.copy(exchange = 50.milliseconds, rounds = 1)
+
+        assertThrows(IOException::class.java) { link(dying, timing = timing).setLevel(NoiseLevel.OFF) }
+        assertThat(dying.isClosed).isTrue()
     }
 
     @Test
@@ -143,7 +159,8 @@ class RfcommHeadphonesLinkTest {
     private class FakeSocket(
         private val onConnect: () -> Unit = {},
         private val blocksOnConnect: Boolean = false,
-        private val isSilent: Boolean = false
+        private val isSilent: Boolean = false,
+        private val isSilentAfterGreeting: Boolean = false
     ) : HeadphonesSocket {
         private val headphones = SimulatedQc35(NoiseLevel.HIGH)
         private val connecting = CountDownLatch(1)
@@ -153,7 +170,11 @@ class RfcommHeadphonesLinkTest {
         val isClosed get() = closed.count == 0L
 
         override val output get() = headphones.output
-        override val input: InputStream = if (isSilent) SilentStream() else headphones.input
+        override val input: InputStream = when {
+            isSilent -> SilentStream()
+            isSilentAfterGreeting -> SequenceInputStream(SimulatedQc35.GREETING.inputStream(), SilentStream())
+            else -> headphones.input
+        }
 
         fun asFactory() = HeadphonesSocketFactory { this }
 

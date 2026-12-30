@@ -36,7 +36,7 @@ class DataStoreHeadphonesMemoryTest {
     @Test
     fun `remembers every level`() = scope.runTest {
         NoiseLevel.entries.forEach { level ->
-            memory.rememberLevel(HERE, level)
+            memory.rememberLevel(level)
 
             assertThat(memory.level.first()).isEqualTo(level)
         }
@@ -44,27 +44,26 @@ class DataStoreHeadphonesMemoryTest {
 
     @Test
     fun `choosing other headphones forgets the level of the previous ones`() = scope.runTest {
-        memory.rememberLevel(HERE, NoiseLevel.LOW)
+        memory.rememberLevel(NoiseLevel.LOW)
 
-        memory.choose(ELSEWHERE)
+        memory.choose(ADDRESS)
 
-        assertThat(memory.chosenAddress.first()).isEqualTo(ELSEWHERE)
+        assertThat(memory.chosenAddress.first()).isEqualTo(ADDRESS)
         assertThat(memory.level.first()).isNull()
     }
 
     @Test
-    fun `only forgets the level of the headphones that left`() = scope.runTest {
-        memory.rememberLevel(HERE, NoiseLevel.OFF)
+    fun `forgets the level but not the headphones`() = scope.runTest {
+        memory.choose(ADDRESS)
+        memory.rememberLevel(NoiseLevel.OFF)
 
-        memory.forgetLevel(ELSEWHERE)
-        assertThat(memory.level.first()).isEqualTo(NoiseLevel.OFF)
+        memory.forgetLevel()
 
-        memory.forgetLevel(HERE)
         assertThat(memory.level.first()).isNull()
+        assertThat(memory.chosenAddress.first()).isEqualTo(ADDRESS)
     }
 
     private companion object {
-        const val HERE = "04:52:C7:00:00:01"
-        const val ELSEWHERE = "04:52:C7:00:00:02"
+        const val ADDRESS = "04:52:C7:00:00:01"
     }
 }

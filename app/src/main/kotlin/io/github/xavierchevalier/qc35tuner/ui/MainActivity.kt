@@ -3,7 +3,11 @@ package io.github.xavierchevalier.qc35tuner.ui
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -20,20 +24,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.xavierchevalier.qc35tuner.container
-import io.github.xavierchevalier.qc35tuner.widget.NoiseWidget
 import io.github.xavierchevalier.qc35tuner.widget.NoiseWidgetReceiver
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: NoiseViewModel by viewModels { NoiseViewModel.factory(container) }
+
+    /** Null on the rare devices without widgets. */
+    private val widgets by lazy { getSystemService<AppWidgetManager>() }
+    private val widget by lazy { ComponentName(this, NoiseWidgetReceiver::class.java) }
+
+    /** Bluetooth can be switched from the notification shade, which does not pause the app. */
+    private val bluetoothWatcher = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val adapterState = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+            if (adapterState in listOf(BluetoothAdapter.STATE_ON, BluetoothAdapter.STATE_OFF)) viewModel.onResume()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,29 +59,28 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun App() {
         val state by viewModel.state.collectAsStateWithLifecycle()
-        val scope = rememberCoroutineScope()
-        val widgets = remember { GlanceAppWidgetManager(this) }
         var canAddWidget by remember { mutableStateOf(false) }
 
-        // Android tells to explain oneself between a first refusal and a final one. If it does not, neither before nor
-        // after the request, then it showed no dialog and only its settings can grant the permission.
-        var hadToExplain by rememberSaveable { mutableStateOf(false) }
-        val permissionRequest = rememberLauncherForActivityResult(RequestPermission()) { granted ->
-            if (!granted && !hadToExplain && !hasToExplain()) openAppSettings()
+        // Android asks to explain the permission after a first refusal. When it does not, the user either closed the
+        // dialog or refused for good, and in the second case only the settings of the app can grant the permission.
+        var mayBeRefusedForGood by rememberSaveable { mutableStateOf(false) }
+        val permissionRequest = rememberLauncherForActivityResult(RequestPermission()) { isGranted ->
+            mayBeRefusedForGood = !isGranted && !hasToExplainPermission()
         }
         val bluetoothRequest = rememberLauncherForActivityResult(StartActivityForResult()) {}
 
         // Also runs when a permission dialog closes, or when coming back from the settings.
         LifecycleResumeEffect(viewModel) {
             viewModel.onResume()
-            val check = scope.launch {
-                canAddWidget = AppWidgetManager.getInstance(applicationContext).isRequestPinAppWidgetSupported &&
-                    widgets.getGlanceIds(NoiseWidget::class.java).isEmpty()
-            }
-            onPauseOrDispose { check.cancel() }
+            canAddWidget =
+                widgets?.run { isRequestPinAppWidgetSupported && getAppWidgetIds(widget).isEmpty() } == true
+            registerReceiver(bluetoothWatcher, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
+            onPauseOrDispose { unregisterReceiver(bluetoothWatcher) }
         }
 
-        BackHandler(enabled = (state as? ScreenState.ChoosingHeadphones)?.canCancel == true) { viewModel.onResume() }
+        BackHandler(enabled = (state as? ScreenState.ChoosingHeadphones)?.canCancel == true) {
+            viewModel.returnToControls()
+        }
 
         NoiseScreen(
             state = state,
@@ -79,21 +91,21 @@ class MainActivity : ComponentActivity() {
                 onChooseAgain = viewModel::chooseAgain,
                 onAllow = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        hadToExplain = hasToExplain()
                         permissionRequest.launch(Manifest.permission.BLUETOOTH_CONNECT)
                     }
                 },
+                onOpenAppSettings = ::openAppSettings.takeIf { mayBeRefusedForGood },
                 onEnableBluetooth = { bluetoothRequest.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) },
                 onOpenBluetoothSettings = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
                 onAddWidget = {
-                    scope.launch { widgets.requestPinGlanceAppWidget(NoiseWidgetReceiver::class.java) }
+                    widgets?.requestPinAppWidget(widget, null, null)
                     Unit
                 }.takeIf { canAddWidget }
             )
         )
     }
 
-    private fun hasToExplain(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+    private fun hasToExplainPermission(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)
 
     private fun openAppSettings() = startActivity(

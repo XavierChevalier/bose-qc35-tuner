@@ -7,14 +7,19 @@
     <string name="level_high_effect">Le bruit extérieur est réduit au maximum</string>
     <string name="level_low_effect">Une partie du bruit passe</string>
     <string name="level_off_effect">Vous entendez tout autour de vous</string>
-    <string name="level_unknown_effect">Choisissez un niveau pour l’appliquer</string>
+    <string name="level_unknown_effect">Choisissez un niveau de réduction de bruit</string>
     <string name="level_applying">Réglage en cours…</string>
+    <string name="level_active">actif</string>
+    <string name="connecting">Connexion…</string>
+    <string name="connecting_effect">Lecture du niveau de votre casque</string>
     <string name="noise_cancelling">Réduction de bruit</string>
     <string name="noise_cancelling_level">Réduction de bruit : %1$s</string>
 
     <string name="permission_title">Connexion au casque</string>
     <string name="permission_text">QC35 Tuner a besoin d’accéder aux appareils à proximité pour parler à votre casque. L’app n’utilise ni votre position ni Internet.</string>
     <string name="permission_action">Autoriser</string>
+    <string name="permission_settings_text">Si rien ne se passe, autorisez les appareils à proximité dans les réglages de l’app, rubrique Autorisations.</string>
+    <string name="permission_settings_action">Ouvrir les réglages</string>
 
     <string name="bluetooth_title">Le Bluetooth est désactivé</string>
     <string name="bluetooth_text">Activez-le pour commander votre casque.</string>
@@ -36,6 +41,7 @@
     <string name="problem_unsupported_help">Ce casque n’a pas de réduction de bruit réglable, ou son logiciel doit être mis à jour.</string>
     <string name="retry">Réessayer</string>
 
+    <string name="not_connected">Casque non connecté, ouvrir l’app</string>
     <string name="add_widget">Ajouter le widget</string>
     <string name="widget_description">Réglez la réduction de bruit de votre QC35 depuis l’écran d’accueil</string>
 </resources>

@@ -5,7 +5,10 @@ import java.io.EOFException
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/** The answers below were captured on real QC35 headphones by the projects listed in docs/PROTOCOL.md. */
+/**
+ * The greeting, the levels and the refusal were captured on real QC35 headphones by the projects listed in
+ * docs/PROTOCOL.md. The unsolicited and malformed packets are made up.
+ */
 class BmapSessionTest {
 
     @Test
@@ -94,7 +97,7 @@ class BmapSessionTest {
     }
 
     private companion object {
-        /** Protocol version "1.0.1". */
-        const val GREETING = "00 01 03 05 31 2e 30 2e 31"
+        /** Protocol version "1.0.4". */
+        const val GREETING = "00 01 03 05 31 2e 30 2e 34"
     }
 }

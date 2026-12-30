@@ -2,20 +2,27 @@ package io.github.xavierchevalier.qc35tuner.bluetooth
 
 import android.Manifest
 import android.app.Application
+import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.os.Parcel
 import androidx.core.content.getSystemService
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import io.github.xavierchevalier.qc35tuner.QC35
+import io.github.xavierchevalier.qc35tuner.SPEAKER
+import io.github.xavierchevalier.qc35tuner.headphones.Headphones
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
+import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
 
 @RunWith(AndroidJUnit4::class)
 class BondedHeadphonesDirectoryTest {
@@ -74,6 +81,50 @@ class BondedHeadphonesDirectoryTest {
         pair(twin)
 
         assertThat(directory.paired()).isEmpty()
+    }
+
+    @Test
+    @Config(sdk = [26, 30, 31, 36, 37])
+    fun `knows which headphones are connected for sound`() {
+        connectForMusic(QC35.address)
+        assertThat(isConnected(QC35)).isTrue()
+
+        connectForMusic(QC35.address)
+        assertThat(isConnected(SPEAKER)).isFalse()
+    }
+
+    @Test
+    fun `releases what it borrowed from Android`() {
+        connectForMusic(QC35.address)
+
+        isConnected(QC35)
+
+        assertThat(shadowOf(adapter).hasActiveProfileProxy(BluetoothProfile.A2DP)).isFalse()
+    }
+
+    @Test
+    fun `nothing is connected while Bluetooth is off`() {
+        connectForMusic(QC35.address)
+        shadowOf(adapter).setEnabled(false)
+
+        assertThat(isConnected(QC35)).isFalse()
+    }
+
+    /** What happens while the Bluetooth service of the phone is starting. */
+    @Test
+    @Config(sdk = [26, 30, 31, 36, 37])
+    fun `gives up when Android does not answer`() {
+        shadowOf(adapter).setProfileProxy(BluetoothProfile.A2DP, null)
+
+        assertThat(isConnected(QC35)).isNull()
+    }
+
+    private fun isConnected(headphones: Headphones) = runBlocking { directory.isConnected(headphones) }
+
+    private fun connectForMusic(address: String) {
+        val music = Shadow.newInstanceOf(BluetoothA2dp::class.java)
+        shadowOf(music).addDevice(adapter.getRemoteDevice(address), BluetoothProfile.STATE_CONNECTED)
+        shadowOf(adapter).setProfileProxy(BluetoothProfile.A2DP, music)
     }
 
     private fun pair(vararg devices: BluetoothDevice) = shadowOf(adapter).setBondedDevices(devices.toSet())

@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.xavierchevalier.qc35tuner.R
@@ -50,6 +51,8 @@ data class NoiseScreenActions(
     val onChoose: (Headphones) -> Unit = {},
     val onChooseAgain: () -> Unit = {},
     val onAllow: () -> Unit = {},
+    /** Null until Android seems to refuse to ask for the permission again. */
+    val onOpenAppSettings: (() -> Unit)? = null,
     val onEnableBluetooth: () -> Unit = {},
     val onOpenBluetoothSettings: () -> Unit = {},
     /** Null when the widget is already there, or when the launcher cannot add it. */
@@ -67,7 +70,12 @@ fun NoiseScreen(state: ScreenState, actions: NoiseScreenActions, modifier: Modif
                 text = R.string.permission_text,
                 action = R.string.permission_action,
                 onAction = actions.onAllow
-            )
+            ) {
+                actions.onOpenAppSettings?.let { onOpenAppSettings ->
+                    Body(R.string.permission_settings_text)
+                    TextButton(onOpenAppSettings) { Text(stringResource(R.string.permission_settings_action)) }
+                }
+            }
 
             ScreenState.BluetoothOff -> Message(
                 title = R.string.bluetooth_title,
@@ -84,7 +92,7 @@ fun NoiseScreen(state: ScreenState, actions: NoiseScreenActions, modifier: Modif
                     onAction = actions.onOpenBluetoothSettings
                 )
             } else {
-                HeadphonesPicker(state.candidates, actions.onChoose)
+                HeadphonesPicker(state.candidates, actions.onChoose, actions.onOpenBluetoothSettings)
             }
 
             is ScreenState.Controlling -> Controls(state.headphones, state.noise, actions)
@@ -94,23 +102,23 @@ fun NoiseScreen(state: ScreenState, actions: NoiseScreenActions, modifier: Modif
 
 @Composable
 private fun Controls(headphones: Headphones, noise: NoiseState, actions: NoiseScreenActions) {
-    val confirmed = noise.level.takeIf { noise.problem == null }
     ScrollableScreen { isShort ->
         HeadphonesName(headphones, actions.onChooseAgain)
+        Spacer(Modifier.weight(1f))
         if (isShort) {
             Row(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(32.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Feedback(noise, confirmed, actions.onRetry, waveHeight = 72.dp, Modifier.weight(1f))
-                Commands(noise, confirmed, actions, Modifier.weight(1f))
+                Feedback(noise, actions.onRetry, waveHeight = 72.dp, Modifier.weight(1f))
+                Commands(noise, actions, Modifier.weight(1f))
             }
+            Spacer(Modifier.weight(1f))
         } else {
+            Feedback(noise, actions.onRetry, waveHeight = 180.dp, Modifier.widthIn(max = CONTENT_WIDTH))
             Spacer(Modifier.weight(1f))
-            Feedback(noise, confirmed, actions.onRetry, waveHeight = 180.dp, Modifier.widthIn(max = CONTENT_WIDTH))
-            Spacer(Modifier.weight(1f))
-            Commands(noise, confirmed, actions, Modifier.widthIn(max = CONTENT_WIDTH))
+            Commands(noise, actions, Modifier.widthIn(max = CONTENT_WIDTH).padding(top = 16.dp))
         }
     }
 }
@@ -120,38 +128,33 @@ private fun HeadphonesName(headphones: Headphones, onChange: () -> Unit) {
     val description = stringResource(R.string.change_headphones, headphones.name)
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     TextButton(onChange, Modifier.semantics { contentDescription = description }) {
-        Text(headphones.name, color = color)
+        Text(
+            text = headphones.name,
+            modifier = Modifier.weight(1f, fill = false),
+            color = color,
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 1
+        )
         Icon(painterResource(R.drawable.ic_expand), contentDescription = null, tint = color)
     }
 }
 
 @Composable
-private fun Feedback(
-    noise: NoiseState,
-    confirmed: NoiseLevel?,
-    onRetry: () -> Unit,
-    waveHeight: Dp,
-    modifier: Modifier = Modifier
-) {
+private fun Feedback(noise: NoiseState, onRetry: () -> Unit, waveHeight: Dp, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         NoiseWave(
-            level = noise.pending ?: confirmed,
+            level = noise.pending ?: noise.level,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.fillMaxWidth().height(waveHeight).padding(bottom = 16.dp)
         )
-        Status(noise, confirmed, onRetry)
+        Status(noise, onRetry)
     }
 }
 
 @Composable
-private fun Commands(
-    noise: NoiseState,
-    confirmed: NoiseLevel?,
-    actions: NoiseScreenActions,
-    modifier: Modifier = Modifier
-) {
+private fun Commands(noise: NoiseState, actions: NoiseScreenActions, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        LevelSelector(selected = confirmed, pending = noise.pending, onSelect = actions.onSelect)
+        LevelSelector(selected = noise.level, pending = noise.pending, onSelect = actions.onSelect)
         actions.onAddWidget?.let { onAddWidget ->
             TextButton(onAddWidget, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.add_widget)) }
         }
@@ -159,27 +162,26 @@ private fun Commands(
 }
 
 @Composable
-private fun Status(noise: NoiseState, confirmed: NoiseLevel?, onRetry: () -> Unit) {
-    val problem = noise.problem.takeIf { noise.pending == null }
+private fun Status(noise: NoiseState, onRetry: () -> Unit) {
     Column(
         modifier = Modifier.heightIn(min = 148.dp).semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = stringResource(problem?.label ?: (noise.pending ?: confirmed)?.label ?: R.string.level_unknown),
+            text = stringResource(noise.title),
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
         Text(
-            text = stringResource(problem?.help ?: noise.effect(confirmed)),
+            text = stringResource(noise.explanation),
             modifier = Modifier.widthIn(max = 320.dp),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        if (problem != null) {
+        if (noise.problem != null) {
             TextButton(onRetry) { Text(stringResource(R.string.retry)) }
         }
     }
@@ -195,17 +197,30 @@ private val Problem.help: Int
         Problem.UNREACHABLE -> R.string.problem_unreachable_help
     }
 
-@StringRes
-private fun NoiseState.effect(confirmed: NoiseLevel?): Int = when {
-    pending != null -> R.string.level_applying
-    confirmed == NoiseLevel.HIGH -> R.string.level_high_effect
-    confirmed == NoiseLevel.LOW -> R.string.level_low_effect
-    confirmed == NoiseLevel.OFF -> R.string.level_off_effect
-    else -> R.string.level_unknown_effect
-}
+@get:StringRes
+private val NoiseState.title: Int
+    get() = problem?.label
+        ?: (pending ?: level)?.label
+        ?: if (isReading) R.string.connecting else R.string.level_unknown
+
+@get:StringRes
+private val NoiseState.explanation: Int
+    get() = when {
+        problem != null -> problem.help
+        pending != null -> R.string.level_applying
+        level == NoiseLevel.HIGH -> R.string.level_high_effect
+        level == NoiseLevel.LOW -> R.string.level_low_effect
+        level == NoiseLevel.OFF -> R.string.level_off_effect
+        isReading -> R.string.connecting_effect
+        else -> R.string.level_unknown_effect
+    }
 
 @Composable
-private fun HeadphonesPicker(candidates: List<Headphones>, onChoose: (Headphones) -> Unit) {
+private fun HeadphonesPicker(
+    candidates: List<Headphones>,
+    onChoose: (Headphones) -> Unit,
+    onOpenBluetoothSettings: () -> Unit
+) {
     CenteredMessage {
         Title(R.string.choose_title)
         Body(R.string.choose_text)
@@ -218,16 +233,25 @@ private fun HeadphonesPicker(candidates: List<Headphones>, onChoose: (Headphones
                 Text(headphones.name)
             }
         }
+        // The right headphones may not be paired yet.
+        TextButton(onOpenBluetoothSettings) { Text(stringResource(R.string.none_action)) }
     }
 }
 
 @Composable
-private fun Message(@StringRes title: Int, @StringRes text: Int, @StringRes action: Int, onAction: () -> Unit) {
+private fun Message(
+    @StringRes title: Int,
+    @StringRes text: Int,
+    @StringRes action: Int,
+    onAction: () -> Unit,
+    extra: @Composable ColumnScope.() -> Unit = {}
+) {
     CenteredMessage {
         Title(title)
         Body(text)
         Spacer(Modifier.height(16.dp))
         Button(onAction, Modifier.heightIn(min = 56.dp)) { Text(stringResource(action)) }
+        extra()
     }
 }
 

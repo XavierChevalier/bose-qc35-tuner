@@ -1,71 +1,106 @@
 package io.github.xavierchevalier.qc35tuner.widget
 
-import android.content.Context
-import android.view.View.MeasureSpec
-import android.widget.FrameLayout
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.core.view.drawToBitmap
-import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
-import androidx.glance.appwidget.GlanceRemoteViews
-import androidx.test.core.app.ApplicationProvider
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.core.graphics.createBitmap
+import androidx.core.util.SizeFCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.google.common.truth.Truth.assertThat
+import io.github.xavierchevalier.qc35tuner.R
+import io.github.xavierchevalier.qc35tuner.connected
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Inflates the widget as a launcher does. With `-Pscreenshots`, saves the pictures in docs/screenshots. */
-@OptIn(ExperimentalGlanceRemoteViewsApi::class)
+/** Fails when the widget cannot be drawn. With `-Pscreenshots`, saves the pictures in docs/screenshots. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "fr-xhdpi")
+@Config(qualifiers = "fr-w411dp-h891dp-xhdpi", shadows = [RealAppWidgetHostView::class])
 class WidgetScreenshotTest {
 
-    private val context = ApplicationProvider.getApplicationContext<Context>()
+    @Test
+    fun pill() = capture("widget-pill", NoiseState())
 
     @Test
-    fun compact() = capture("widget-compact", NoiseState(level = NoiseLevel.OFF), NoiseWidget.COMPACT)
+    fun icons() = capture("widget-icons", connected(level = NoiseLevel.OFF), NoiseWidget.ICONS)
 
     @Test
-    fun regular() = capture("widget-regular", NoiseState(level = NoiseLevel.HIGH), DpSize(260.dp, 72.dp))
+    fun iconsWithProblem() =
+        capture("widget-icons-problem", connected(problem = Problem.UNREACHABLE), NoiseWidget.ICONS)
 
     @Test
-    fun tall() = capture("widget-tall", NoiseState(level = NoiseLevel.LOW), DpSize(260.dp, 104.dp))
+    fun names() = capture("widget-names", connected(level = NoiseLevel.HIGH))
 
     @Test
-    fun problem() = capture("widget-problem", NoiseState(problem = Problem.UNREACHABLE), DpSize(260.dp, 104.dp))
+    fun namesOnTwoCells() = capture("widget-names-small", connected(level = NoiseLevel.LOW), NoiseWidget.NAMES)
 
     @Test
-    fun problemWithLittleRoom() =
-        capture("widget-compact-problem", NoiseState(problem = Problem.UNREACHABLE), NoiseWidget.COMPACT)
+    @Config(qualifiers = "+night")
+    fun namesInTheDark() = capture("widget-names-dark", connected(level = NoiseLevel.LOW))
+
+    @Test
+    fun problem() = capture("widget-problem", connected(problem = Problem.UNREACHABLE))
+
+    @Test
+    fun title() = capture("widget-title", connected(level = NoiseLevel.LOW), NoiseWidget.NAMES_AND_TITLE)
 
     @Test
     @Config(sdk = [30])
-    fun beforeAndroid12() = capture("widget-android-11", NoiseState(level = NoiseLevel.HIGH), DpSize(260.dp, 72.dp))
+    fun beforeAndroid12() = capture("widget-android-11", connected(level = NoiseLevel.HIGH))
 
-    private fun capture(name: String, state: NoiseState, size: DpSize) {
-        val remoteViews = runBlocking {
-            GlanceRemoteViews().compose(context, size) { NoiseWidgetTheme { NoiseWidgetContent(state) } }.remoteViews
+    /** In the list of widgets of the launcher. */
+    @Test
+    fun preview() {
+        val screen = HomeScreen(REGULAR)
+        screen.show(R.layout.widget_preview)
+        screen.picture().captureRoboImage("$FOLDER/widget-preview.png")
+    }
+
+    @Test
+    fun unfolding() {
+        val screen = HomeScreen(REGULAR)
+        screen.show(NoiseState())
+        screen.settle()
+        val pictures = mutableListOf(screen.picture())
+        screen.show(connected(level = NoiseLevel.HIGH))
+        repeat(5) {
+            screen.advance(80)
+            pictures += screen.picture()
         }
-        val parent = FrameLayout(context)
-        val density = context.resources.displayMetrics.density
-        val width = (size.width.value * density).toInt()
-        val height = (size.height.value * density).toInt()
-        parent.addView(remoteViews.apply(context, parent), width, height)
-        parent.measure(
-            MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
-        )
-        parent.layout(0, 0, width, height)
+        pictures.inColumns(2).captureRoboImage("$FOLDER/widget-unfolding.png")
+    }
 
-        assertThat(parent.childCount).isEqualTo(1)
-        parent.drawToBitmap().captureRoboImage("../docs/screenshots/$name.png")
+    private fun capture(name: String, state: NoiseState, size: SizeFCompat = REGULAR) {
+        val screen = HomeScreen(size)
+        screen.show(state)
+        screen.settle()
+        screen.picture().captureRoboImage("$FOLDER/$name.png")
+    }
+
+    /** From top to bottom, then from left to right. */
+    private fun List<Bitmap>.inColumns(columns: Int): Bitmap {
+        val rows = size / columns
+        val all = createBitmap(first().width * columns, first().height * rows)
+        val canvas = Canvas(all)
+        forEachIndexed { index, picture ->
+            canvas.drawBitmap(
+                picture,
+                (index / rows * picture.width).toFloat(),
+                (index % rows * picture.height).toFloat(),
+                null
+            )
+        }
+        return all
+    }
+
+    private companion object {
+        const val FOLDER = "../docs/screenshots"
+
+        /** Three cells of a usual phone. */
+        val REGULAR = SizeFCompat(260f, 72f)
     }
 }

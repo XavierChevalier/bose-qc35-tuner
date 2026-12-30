@@ -1,7 +1,6 @@
 package io.github.xavierchevalier.qc35tuner.storage
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -22,31 +21,20 @@ class DataStoreHeadphonesMemory(private val store: DataStore<Preferences>) : Hea
     override suspend fun choose(address: String) {
         store.edit { preferences ->
             preferences[CHOSEN_ADDRESS] = address
-            preferences.forgetLevel()
+            preferences.remove(LEVEL)
         }
     }
 
-    override suspend fun rememberLevel(address: String, level: NoiseLevel) {
-        store.edit { preferences ->
-            preferences[LEVEL] = level.name
-            preferences[LEVEL_ADDRESS] = address
-        }
+    override suspend fun rememberLevel(level: NoiseLevel) {
+        store.edit { it[LEVEL] = level.name }
     }
 
-    override suspend fun forgetLevel(address: String) {
-        store.edit { preferences ->
-            if (preferences[LEVEL_ADDRESS] == address) preferences.forgetLevel()
-        }
-    }
-
-    private fun MutablePreferences.forgetLevel() {
-        remove(LEVEL)
-        remove(LEVEL_ADDRESS)
+    override suspend fun forgetLevel() {
+        store.edit { it.remove(LEVEL) }
     }
 
     private companion object {
         val CHOSEN_ADDRESS = stringPreferencesKey("chosen_address")
         val LEVEL = stringPreferencesKey("level")
-        val LEVEL_ADDRESS = stringPreferencesKey("level_address")
     }
 }

@@ -18,7 +18,6 @@ internal val LightColors = lightColorScheme(
     onSurface = Color(0xFF17201D),
     onSurfaceVariant = Color(0xFF55625D),
     surfaceContainer = Color(0xFFE6ECE8),
-    secondaryContainer = Color(0xFFE9F0EC), // Background of the widget.
     outlineVariant = Color(0xFFC6D0CB)
 )
 
@@ -29,7 +28,6 @@ internal val DarkColors = darkColorScheme(
     onSurface = Color(0xFFDDE6E1),
     onSurfaceVariant = Color(0xFF9DABA5),
     surfaceContainer = Color(0xFF1C2522),
-    secondaryContainer = Color(0xFF1A2320), // Background of the widget.
     outlineVariant = Color(0xFF3A4642)
 )
 

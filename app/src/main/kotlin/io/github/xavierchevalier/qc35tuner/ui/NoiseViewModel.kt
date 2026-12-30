@@ -7,18 +7,19 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.xavierchevalier.qc35tuner.AppContainer
 import io.github.xavierchevalier.qc35tuner.headphones.Headphones
 import io.github.xavierchevalier.qc35tuner.headphones.HeadphonesDirectory
-import io.github.xavierchevalier.qc35tuner.headphones.HeadphonesMemory
 import io.github.xavierchevalier.qc35tuner.headphones.HeadphonesSelector
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseController
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the single screen of the app shows. */
 sealed interface ScreenState {
@@ -36,7 +37,6 @@ sealed interface ScreenState {
 
 class NoiseViewModel(
     private val directory: HeadphonesDirectory,
-    private val memory: HeadphonesMemory,
     private val selector: HeadphonesSelector,
     private val controller: NoiseController
 ) : ViewModel() {
@@ -57,27 +57,34 @@ class NoiseViewModel(
     val state: StateFlow<ScreenState> = combine(setup, controller.state, ::toScreenState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ScreenState.Loading)
 
-    /** Permissions, Bluetooth and the level can all change while the app is in the background. */
+    /** Permissions, Bluetooth, pairings and the level can all change while the app is in the background. */
     fun onResume() {
+        val current = setup.value
+        if (current is Setup.Choosing && current.canCancel) chooseAgain() else returnToControls()
+    }
+
+    fun returnToControls() {
         viewModelScope.launch {
+            controller.checkConnection()
             setup.value = check()
             if (setup.value is Setup.Ready) controller.refresh()
         }
     }
 
     fun select(level: NoiseLevel) {
-        viewModelScope.launch { controller.select(level) }
+        // Closing the screen right after a tap must not cancel it.
+        viewModelScope.launch { withContext(NonCancellable) { controller.select(level) } }
     }
 
     fun chooseAgain() {
-        setup.value = Setup.Choosing(directory.paired(), canCancel = true)
+        setup.value = directory.blocker()?.let(Setup::Blocked)
+            ?: Setup.Choosing(directory.paired(), canCancel = true)
     }
 
     fun choose(headphones: Headphones) {
         viewModelScope.launch {
-            memory.choose(headphones.address)
             setup.value = Setup.Ready(headphones)
-            controller.refresh()
+            controller.choose(headphones)
         }
     }
 
@@ -107,7 +114,7 @@ class NoiseViewModel(
 
         fun factory(container: AppContainer) = viewModelFactory {
             initializer {
-                NoiseViewModel(container.directory, container.memory, container.selector, container.controller)
+                NoiseViewModel(container.directory, container.selector, container.controller)
             }
         }
     }

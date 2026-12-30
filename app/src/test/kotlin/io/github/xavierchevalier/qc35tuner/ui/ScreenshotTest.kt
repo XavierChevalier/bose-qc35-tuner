@@ -1,5 +1,6 @@
 package io.github.xavierchevalier.qc35tuner.ui
 
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,7 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Checks that each screen can be drawn. With `-Pscreenshots`, saves the pictures in docs/screenshots. */
+/** Fails when a screen cannot be drawn. With `-Pscreenshots`, saves the pictures in docs/screenshots. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "fr-w411dp-h891dp-xhdpi")
@@ -50,7 +51,11 @@ class ScreenshotTest {
     fun landscape() = capture("landscape", controlling(NoiseState(level = NoiseLevel.LOW)))
 
     @Test
-    @Config(qualifiers = "fr-w320dp-h534dp-xhdpi", fontScale = 1.5f)
+    @Config(qualifiers = "fr-w640dp-h320dp-land-xhdpi")
+    fun landscapeProblem() = capture("landscape-problem", controlling(NoiseState(problem = Problem.UNREACHABLE)))
+
+    @Test
+    @Config(qualifiers = "fr-w320dp-h534dp-xhdpi", fontScale = 2f)
     fun smallScreenLargeText() = capture("large-text", controlling(NoiseState(level = NoiseLevel.OFF)))
 
     private fun capture(name: String, state: ScreenState, dark: Boolean = false, hasWidgetButton: Boolean = false) {
@@ -58,6 +63,8 @@ class ScreenshotTest {
         val actions = NoiseScreenActions(onAddWidget = {}.takeIf { hasWidgetButton })
         compose.setContent { TunerTheme(dark = dark, dynamic = false) { NoiseScreen(state, actions) } }
         compose.mainClock.advanceTimeBy(5_000)
+        // Roborazzi draws nothing unless it records.
+        compose.onRoot().captureToImage()
         compose.onRoot().captureRoboImage("$FOLDER/$name.png")
     }
 

@@ -15,8 +15,7 @@ interface HeadphonesMemory {
     /** Remembers the headphones to control and forgets the level of the previous ones. */
     suspend fun choose(address: String)
 
-    suspend fun rememberLevel(address: String, level: NoiseLevel)
+    suspend fun rememberLevel(level: NoiseLevel)
 
-    /** Forgets the level if it came from the headphones at [address]. */
-    suspend fun forgetLevel(address: String)
+    suspend fun forgetLevel()
 }

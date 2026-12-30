@@ -8,4 +8,7 @@ interface HeadphonesDirectory {
 
     /** Paired audio devices, likely QC35 first. Empty while there is a [blocker]. */
     fun paired(): List<Headphones>
+
+    /** Whether the phone can play its sound on [headphones] right now, or null when Android does not tell. */
+    suspend fun isConnected(headphones: Headphones): Boolean?
 }
