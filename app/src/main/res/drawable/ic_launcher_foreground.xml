@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- A sound wave that fades into silence. -->
+    <path
+        android:pathData="M26,54 C29,30 32,30 35,54 S41,74 44,54 S50,42 53,54 S59,60 62,54 S67,52 70,54 H82"
+        android:strokeWidth="5"
+        android:strokeColor="#FFF4F1EA"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

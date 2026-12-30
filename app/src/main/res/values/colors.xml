@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_background">#FF16302B</color>
+
+    <!-- The widget. The app has the same colours in Theme.kt. -->
+    <color name="widget_surface">#FFE9F0EC</color>
+    <color name="widget_on_surface">#FF17201D</color>
+    <color name="widget_on_surface_variant">#FF55625D</color>
+    <color name="widget_primary">#FF1F5F52</color>
+    <color name="widget_on_primary">#FFFFFFFF</color>
+    <color name="widget_error">#FFBA1A1A</color>
+</resources>
