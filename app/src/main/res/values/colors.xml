@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_background">#FF16302B</color>
+    <color name="widget_preview_surface">#FFE9F0EC</color>
+    <color name="widget_preview_on_surface">#FF17201D</color>
+    <color name="widget_preview_primary">#FF1F5F52</color>
+    <color name="widget_preview_on_primary">#FFFFFFFF</color>
+</resources>

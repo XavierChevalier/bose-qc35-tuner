@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">QC35 Tuner</string>
+
+    <string name="level_high">High</string>
+    <string name="level_low">Low</string>
+    <string name="level_off">Off</string>
+    <string name="level_unknown">Unknown level</string>
+    <string name="level_high_effect">Outside noise is reduced to a minimum</string>
+    <string name="level_low_effect">Some outside noise gets through</string>
+    <string name="level_off_effect">You hear everything around you</string>
+    <string name="level_unknown_effect">Pick a level to apply it</string>
+    <string name="level_applying">Applying…</string>
+    <string name="noise_cancelling">Noise cancelling</string>
+    <string name="noise_cancelling_level">Noise cancelling: %1$s</string>
+
+    <string name="permission_title">Connect to your headphones</string>
+    <string name="permission_text">QC35 Tuner needs access to nearby devices to talk to your headphones. It never uses your location or the internet.</string>
+    <string name="permission_action">Allow</string>
+
+    <string name="bluetooth_title">Bluetooth is off</string>
+    <string name="bluetooth_text">Turn it on to control your headphones.</string>
+    <string name="bluetooth_action">Turn on</string>
+
+    <string name="choose_title">Which headphones?</string>
+    <string name="choose_text">Choose your QC35 among the paired devices.</string>
+    <string name="none_title">No headphones paired</string>
+    <string name="none_text">Pair your QC35 in the Bluetooth settings, then come back here.</string>
+    <string name="none_action">Bluetooth settings</string>
+    <string name="change_headphones">%1$s, change headphones</string>
+
+    <string name="problem_permission">Permission missing</string>
+    <string name="problem_bluetooth">Bluetooth is off</string>
+    <string name="problem_no_headphones">Choose your headphones</string>
+    <string name="problem_unreachable">Headphones out of reach</string>
+    <string name="problem_unreachable_help">Check that they are on, and close the Bose app if it is open.</string>
+    <string name="problem_unsupported">Level refused</string>
+    <string name="problem_unsupported_help">These headphones have no adjustable noise cancelling, or need a firmware update.</string>
+    <string name="retry">Retry</string>
+
+    <string name="add_widget">Add the widget</string>
+    <string name="widget_description">Change the noise cancelling of your QC35 from the home screen</string>
+</resources>

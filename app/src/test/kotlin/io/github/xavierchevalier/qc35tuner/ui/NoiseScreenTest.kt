@@ -1,0 +1,156 @@
+package io.github.xavierchevalier.qc35tuner.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
+import io.github.xavierchevalier.qc35tuner.QC35
+import io.github.xavierchevalier.qc35tuner.SPEAKER
+import io.github.xavierchevalier.qc35tuner.headphones.Headphones
+import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
+import io.github.xavierchevalier.qc35tuner.headphones.Problem
+import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class NoiseScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Before
+    fun setUp() {
+        // The wave never stops moving: without this, tests would wait for it forever.
+        compose.mainClock.autoAdvance = false
+    }
+
+    @Test
+    fun `marks the confirmed level and sends the tapped one`() {
+        val selections = mutableListOf<NoiseLevel>()
+        show(controlling(NoiseState(level = NoiseLevel.HIGH)), NoiseScreenActions(onSelect = selections::add))
+
+        level("High").assertIsSelected()
+        level("Low").assertIsNotSelected()
+        compose.onNodeWithText("Outside noise is reduced to a minimum").assertIsDisplayed()
+
+        level("Off").performClick()
+
+        assertThat(selections).containsExactly(NoiseLevel.OFF)
+    }
+
+    @Test
+    fun `marks the pending level instead of the previous one`() {
+        show(controlling(NoiseState(level = NoiseLevel.HIGH, pending = NoiseLevel.LOW)))
+
+        level("Low").assertIsSelected()
+        level("High").assertIsNotSelected()
+        compose.onNodeWithText("Applying…").assertIsDisplayed()
+    }
+
+    @Test
+    fun `explains a failure, marks no level and offers to retry`() {
+        var retries = 0
+        show(
+            controlling(NoiseState(level = NoiseLevel.HIGH, problem = Problem.UNREACHABLE)),
+            NoiseScreenActions(onRetry = { retries++ })
+        )
+
+        compose.onNodeWithText("Headphones out of reach").assertIsDisplayed()
+        level("High").assertIsNotSelected()
+        compose.onNodeWithText("Retry").performClick()
+
+        assertThat(retries).isEqualTo(1)
+    }
+
+    @Test
+    fun `lets the user pick headphones`() {
+        val picked = mutableListOf<Headphones>()
+        show(
+            ScreenState.ChoosingHeadphones(listOf(QC35, SPEAKER), canCancel = false),
+            NoiseScreenActions(onChoose = picked::add)
+        )
+
+        compose.onNodeWithText(SPEAKER.name).performClick()
+
+        assertThat(picked).containsExactly(SPEAKER)
+    }
+
+    @Test
+    fun `offers to change headphones`() {
+        var changes = 0
+        show(controlling(NoiseState()), NoiseScreenActions(onChooseAgain = { changes++ }))
+
+        compose.onNodeWithContentDescription("Bose QC35 II, change headphones").performClick()
+
+        assertThat(changes).isEqualTo(1)
+    }
+
+    @Test
+    fun `offers the widget only when it can be added`() {
+        var additions = 0
+        show(controlling(NoiseState()), NoiseScreenActions(onAddWidget = { additions++ }))
+
+        compose.onNodeWithText("Add the widget").performClick()
+
+        assertThat(additions).isEqualTo(1)
+    }
+
+    @Test
+    fun `hides the widget button otherwise`() {
+        show(controlling(NoiseState()))
+
+        compose.onNodeWithText("Add the widget").assertDoesNotExist()
+    }
+
+    @Test
+    fun `asks for the permission`() {
+        var requests = 0
+        show(ScreenState.PermissionNeeded, NoiseScreenActions(onAllow = { requests++ }))
+
+        compose.onNodeWithText("Allow").performClick()
+
+        assertThat(requests).isEqualTo(1)
+    }
+
+    @Test
+    fun `offers to turn Bluetooth on`() {
+        var requests = 0
+        show(ScreenState.BluetoothOff, NoiseScreenActions(onEnableBluetooth = { requests++ }))
+
+        compose.onNodeWithText("Turn on").performClick()
+
+        assertThat(requests).isEqualTo(1)
+    }
+
+    @Test
+    fun `sends to the Bluetooth settings when nothing is paired`() {
+        var openings = 0
+        show(
+            ScreenState.ChoosingHeadphones(emptyList(), canCancel = false),
+            NoiseScreenActions(onOpenBluetoothSettings = { openings++ })
+        )
+
+        compose.onNodeWithText("Bluetooth settings").performClick()
+
+        assertThat(openings).isEqualTo(1)
+    }
+
+    private fun show(state: ScreenState, actions: NoiseScreenActions = NoiseScreenActions()) {
+        compose.setContent { TunerTheme { NoiseScreen(state, actions) } }
+        compose.mainClock.advanceTimeByFrame()
+    }
+
+    private fun controlling(noise: NoiseState) = ScreenState.Controlling(QC35, noise)
+
+    private fun level(name: String) = compose.onNode(isSelectable() and hasText(name))
+}

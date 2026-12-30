@@ -1,0 +1,114 @@
+package io.github.xavierchevalier.qc35tuner.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.xavierchevalier.qc35tuner.AppContainer
+import io.github.xavierchevalier.qc35tuner.headphones.Headphones
+import io.github.xavierchevalier.qc35tuner.headphones.HeadphonesDirectory
+import io.github.xavierchevalier.qc35tuner.headphones.HeadphonesMemory
+import io.github.xavierchevalier.qc35tuner.headphones.HeadphonesSelector
+import io.github.xavierchevalier.qc35tuner.headphones.NoiseController
+import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
+import io.github.xavierchevalier.qc35tuner.headphones.Problem
+import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** What the single screen of the app shows. */
+sealed interface ScreenState {
+    data object Loading : ScreenState
+
+    data object PermissionNeeded : ScreenState
+
+    data object BluetoothOff : ScreenState
+
+    /** @param canCancel whether some headphones are already under control. */
+    data class ChoosingHeadphones(val candidates: List<Headphones>, val canCancel: Boolean) : ScreenState
+
+    data class Controlling(val headphones: Headphones, val noise: NoiseState) : ScreenState
+}
+
+class NoiseViewModel(
+    private val directory: HeadphonesDirectory,
+    private val memory: HeadphonesMemory,
+    private val selector: HeadphonesSelector,
+    private val controller: NoiseController
+) : ViewModel() {
+
+    /** What stands between the user and the controls, checked each time the app comes to the front. */
+    private sealed interface Setup {
+        data object Unchecked : Setup
+
+        data class Blocked(val problem: Problem) : Setup
+
+        data class Choosing(val candidates: List<Headphones>, val canCancel: Boolean) : Setup
+
+        data class Ready(val headphones: Headphones) : Setup
+    }
+
+    private val setup = MutableStateFlow<Setup>(Setup.Unchecked)
+
+    val state: StateFlow<ScreenState> = combine(setup, controller.state, ::toScreenState)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ScreenState.Loading)
+
+    /** Permissions, Bluetooth and the level can all change while the app is in the background. */
+    fun onResume() {
+        viewModelScope.launch {
+            setup.value = check()
+            if (setup.value is Setup.Ready) controller.refresh()
+        }
+    }
+
+    fun select(level: NoiseLevel) {
+        viewModelScope.launch { controller.select(level) }
+    }
+
+    fun chooseAgain() {
+        setup.value = Setup.Choosing(directory.paired(), canCancel = true)
+    }
+
+    fun choose(headphones: Headphones) {
+        viewModelScope.launch {
+            memory.choose(headphones.address)
+            setup.value = Setup.Ready(headphones)
+            controller.refresh()
+        }
+    }
+
+    private suspend fun check(): Setup {
+        directory.blocker()?.let { return Setup.Blocked(it) }
+        return selector.current()?.let(Setup::Ready) ?: Setup.Choosing(directory.paired(), canCancel = false)
+    }
+
+    private fun toScreenState(setup: Setup, noise: NoiseState): ScreenState = when (setup) {
+        Setup.Unchecked -> ScreenState.Loading
+
+        is Setup.Blocked -> setup.problem.toScreenState()
+
+        is Setup.Choosing -> ScreenState.ChoosingHeadphones(setup.candidates, setup.canCancel)
+
+        is Setup.Ready -> when (noise.problem) {
+            Problem.PERMISSION_MISSING, Problem.BLUETOOTH_OFF -> noise.problem.toScreenState()
+            else -> ScreenState.Controlling(setup.headphones, noise)
+        }
+    }
+
+    private fun Problem.toScreenState(): ScreenState =
+        if (this == Problem.PERMISSION_MISSING) ScreenState.PermissionNeeded else ScreenState.BluetoothOff
+
+    companion object {
+        private const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        fun factory(container: AppContainer) = viewModelFactory {
+            initializer {
+                NoiseViewModel(container.directory, container.memory, container.selector, container.controller)
+            }
+        }
+    }
+}

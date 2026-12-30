@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_panel"
+    android:backgroundTint="@color/widget_preview_surface"
+    android:orientation="horizontal"
+    android:padding="6dp">
+
+    <TextView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/widget_button"
+        android:backgroundTint="@color/widget_preview_primary"
+        android:drawableTop="@drawable/ic_level_high"
+        android:drawableTint="@color/widget_preview_on_primary"
+        android:gravity="center"
+        android:paddingVertical="8dp"
+        android:text="@string/level_high"
+        android:textColor="@color/widget_preview_on_primary"
+        android:textSize="13sp" />
+
+    <TextView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:drawableTop="@drawable/ic_level_low"
+        android:drawableTint="@color/widget_preview_on_surface"
+        android:gravity="center"
+        android:paddingVertical="8dp"
+        android:text="@string/level_low"
+        android:textColor="@color/widget_preview_on_surface"
+        android:textSize="13sp" />
+
+    <TextView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:drawableTop="@drawable/ic_level_off"
+        android:drawableTint="@color/widget_preview_on_surface"
+        android:gravity="center"
+        android:paddingVertical="8dp"
+        android:text="@string/level_off"
+        android:textColor="@color/widget_preview_on_surface"
+        android:textSize="13sp" />
+</LinearLayout>
