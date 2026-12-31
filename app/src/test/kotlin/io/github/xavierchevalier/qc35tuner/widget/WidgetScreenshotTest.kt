@@ -62,17 +62,22 @@ class WidgetScreenshotTest {
     }
 
     @Test
-    fun unfolding() {
+    fun unfolding() = film("widget-unfolding", PillPosition.CENTER)
+
+    @Test
+    fun unfoldingFromTheLeft() = film("widget-unfolding-left", PillPosition.LEFT)
+
+    private fun film(name: String, pillPosition: PillPosition) {
         val screen = HomeScreen(REGULAR)
-        screen.show(NoiseState())
+        screen.show(NoiseState(), pillPosition)
         screen.settle()
         val pictures = mutableListOf(screen.picture())
-        screen.show(connected(level = NoiseLevel.HIGH))
+        screen.show(connected(level = NoiseLevel.HIGH), pillPosition)
         repeat(5) {
             screen.advance(80)
             pictures += screen.picture()
         }
-        pictures.inColumns(2).captureRoboImage("$FOLDER/widget-unfolding.png")
+        pictures.inColumns(2).captureRoboImage("$FOLDER/$name.png")
     }
 
     private fun capture(name: String, state: NoiseState, size: SizeFCompat = REGULAR) {

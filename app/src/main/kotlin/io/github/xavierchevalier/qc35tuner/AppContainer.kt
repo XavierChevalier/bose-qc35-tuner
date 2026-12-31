@@ -3,6 +3,8 @@ package io.github.xavierchevalier.qc35tuner
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.os.SystemClock
 import androidx.core.content.getSystemService
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -19,13 +21,22 @@ import io.github.xavierchevalier.qc35tuner.headphones.HeadphonesSelector
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseController
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.storage.DataStoreHeadphonesMemory
+import io.github.xavierchevalier.qc35tuner.storage.DataStoreWidgetSettings
+import io.github.xavierchevalier.qc35tuner.update.GitHubReleases
+import io.github.xavierchevalier.qc35tuner.update.SystemApkInstaller
+import io.github.xavierchevalier.qc35tuner.update.Updater
+import io.github.xavierchevalier.qc35tuner.update.Version
 import io.github.xavierchevalier.qc35tuner.widget.NoiseWidget
+import io.github.xavierchevalier.qc35tuner.widget.WidgetSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 
 /** Wires the app together. One instance per process. */
 class AppContainer(
     val directory: HeadphonesDirectory,
     val memory: HeadphonesMemory,
+    val widgetSettings: WidgetSettings,
+    val updater: Updater,
     link: HeadphonesLink,
     onStateChanged: suspend (NoiseState) -> Unit
 ) {
@@ -35,21 +46,35 @@ class AppContainer(
     companion object {
         fun forDevice(context: Context): AppContainer {
             val adapter = context.getSystemService<BluetoothManager>()?.adapter
+            val store = PreferenceDataStoreFactory.create(
+                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                // The address of the headphones is personal: this folder is never backed up.
+                produceFile = { context.noBackupFilesDir.resolve("headphones.preferences_pb") }
+            )
+            val widgetSettings = DataStoreWidgetSettings(store)
             return AppContainer(
                 directory = BondedHeadphonesDirectory(context, adapter),
-                memory = DataStoreHeadphonesMemory(
-                    PreferenceDataStoreFactory.create(
-                        corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
-                        // The address of the headphones is personal: this folder is never backed up.
-                        produceFile = { context.noBackupFilesDir.resolve("headphones.preferences_pb") }
-                    )
+                memory = DataStoreHeadphonesMemory(store),
+                widgetSettings = widgetSettings,
+                updater = Updater(
+                    installed = context.updatableVersion(),
+                    releases = GitHubReleases(Dispatchers.IO),
+                    installer = SystemApkInstaller(context),
+                    apk = SystemApkInstaller.apkFile(context),
+                    elapsedMillis = SystemClock::elapsedRealtime
                 ),
                 link = RfcommHeadphonesLink(
                     socketFactories = adapter?.let(::waysToReachQc35).orEmpty(),
                     dispatcher = Dispatchers.IO
                 ),
-                onStateChanged = { state -> NoiseWidget(context).redraw(state) }
+                onStateChanged = { state -> NoiseWidget(context, widgetSettings.pillPosition.first()).redraw(state) }
             )
+        }
+
+        /** Null in debug builds: they are signed with another key, so Android would refuse to update them. */
+        private fun Context.updatableVersion(): Version? {
+            if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) return null
+            return packageManager.getPackageInfo(packageName, 0).versionName?.let(Version::parse)
         }
 
         /** The control channel is usually 8, sometimes 9, and not always advertised. */

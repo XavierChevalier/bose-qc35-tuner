@@ -4,6 +4,11 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
+val appVersion = "0.1.0" // x-release-please-version
+
+/** Only there when a release is built: see release.yml. */
+val signingKeystore = providers.environmentVariable("SIGNING_KEYSTORE")
+
 android {
     namespace = "io.github.xavierchevalier.qc35tuner"
     compileSdk {
@@ -14,12 +19,27 @@ android {
         applicationId = "io.github.xavierchevalier.qc35tuner"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionName = appVersion
+        // Android refuses to go back to a lower code: it has to grow with the version.
+        versionCode = appVersion.split('.').map(String::toInt).let { (major, minor, patch) ->
+            major * 1_000_000 + minor * 1_000 + patch
+        }
+    }
+
+    signingConfigs {
+        if (signingKeystore.isPresent) {
+            create("release") {
+                storeFile = file(signingKeystore.get())
+                storePassword = providers.environmentVariable("SIGNING_PASSWORD").get()
+                keyAlias = "release"
+                keyPassword = storePassword
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

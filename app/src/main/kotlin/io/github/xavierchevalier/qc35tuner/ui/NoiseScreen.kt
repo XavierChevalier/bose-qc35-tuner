@@ -43,6 +43,8 @@ import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.label
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.update.UpdateState
+import io.github.xavierchevalier.qc35tuner.widget.PillPosition
 
 /** Everything the user can do on the screen. */
 data class NoiseScreenActions(
@@ -56,11 +58,20 @@ data class NoiseScreenActions(
     val onEnableBluetooth: () -> Unit = {},
     val onOpenBluetoothSettings: () -> Unit = {},
     /** Null when the widget is already there, or when the launcher cannot add it. */
-    val onAddWidget: (() -> Unit)? = null
+    val onAddWidget: (() -> Unit)? = null,
+    val onMovePill: (PillPosition) -> Unit = {},
+    val onUpdate: () -> Unit = {}
 )
 
+/** @param pillPosition where the folded widget is, or null when there is no widget. */
 @Composable
-fun NoiseScreen(state: ScreenState, actions: NoiseScreenActions, modifier: Modifier = Modifier) {
+fun NoiseScreen(
+    state: ScreenState,
+    actions: NoiseScreenActions,
+    modifier: Modifier = Modifier,
+    pillPosition: PillPosition? = null,
+    update: UpdateState = UpdateState.None
+) {
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         when (state) {
             ScreenState.Loading -> Unit
@@ -95,13 +106,19 @@ fun NoiseScreen(state: ScreenState, actions: NoiseScreenActions, modifier: Modif
                 HeadphonesPicker(state.candidates, actions.onChoose, actions.onOpenBluetoothSettings)
             }
 
-            is ScreenState.Controlling -> Controls(state.headphones, state.noise, actions)
+            is ScreenState.Controlling -> Controls(state.headphones, state.noise, pillPosition, update, actions)
         }
     }
 }
 
 @Composable
-private fun Controls(headphones: Headphones, noise: NoiseState, actions: NoiseScreenActions) {
+private fun Controls(
+    headphones: Headphones,
+    noise: NoiseState,
+    pillPosition: PillPosition?,
+    update: UpdateState,
+    actions: NoiseScreenActions
+) {
     ScrollableScreen { isShort ->
         HeadphonesName(headphones, actions.onChooseAgain)
         Spacer(Modifier.weight(1f))
@@ -112,13 +129,13 @@ private fun Controls(headphones: Headphones, noise: NoiseState, actions: NoiseSc
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Feedback(noise, actions.onRetry, waveHeight = 72.dp, Modifier.weight(1f))
-                Commands(noise, actions, Modifier.weight(1f))
+                Commands(noise, pillPosition, update, actions, Modifier.weight(1f))
             }
             Spacer(Modifier.weight(1f))
         } else {
             Feedback(noise, actions.onRetry, waveHeight = 180.dp, Modifier.widthIn(max = CONTENT_WIDTH))
             Spacer(Modifier.weight(1f))
-            Commands(noise, actions, Modifier.widthIn(max = CONTENT_WIDTH).padding(top = 16.dp))
+            Commands(noise, pillPosition, update, actions, Modifier.widthIn(max = CONTENT_WIDTH).padding(top = 16.dp))
         }
     }
 }
@@ -152,12 +169,20 @@ private fun Feedback(noise: NoiseState, onRetry: () -> Unit, waveHeight: Dp, mod
 }
 
 @Composable
-private fun Commands(noise: NoiseState, actions: NoiseScreenActions, modifier: Modifier = Modifier) {
+private fun Commands(
+    noise: NoiseState,
+    pillPosition: PillPosition?,
+    update: UpdateState,
+    actions: NoiseScreenActions,
+    modifier: Modifier = Modifier
+) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         LevelSelector(selected = noise.level, pending = noise.pending, onSelect = actions.onSelect)
         actions.onAddWidget?.let { onAddWidget ->
             TextButton(onAddWidget, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.add_widget)) }
         }
+        pillPosition?.let { PillPositionSelector(it, actions.onMovePill, Modifier.padding(top = 24.dp)) }
+        UpdateButton(update, actions.onUpdate, Modifier.padding(top = 8.dp))
     }
 }
 

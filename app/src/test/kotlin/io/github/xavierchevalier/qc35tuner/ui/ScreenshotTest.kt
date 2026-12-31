@@ -10,6 +10,9 @@ import io.github.xavierchevalier.qc35tuner.SPEAKER
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.update.UpdateState
+import io.github.xavierchevalier.qc35tuner.update.Version
+import io.github.xavierchevalier.qc35tuner.widget.PillPosition
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +30,21 @@ class ScreenshotTest {
 
     @Test
     fun high() = capture("high", controlling(NoiseState(level = NoiseLevel.HIGH)), hasWidgetButton = true)
+
+    @Test
+    fun withWidget() = capture(
+        "widget-position",
+        controlling(NoiseState(level = NoiseLevel.HIGH)),
+        pillPosition = PillPosition.RIGHT
+    )
+
+    @Test
+    fun update() = capture(
+        "update",
+        controlling(NoiseState(level = NoiseLevel.HIGH)),
+        pillPosition = PillPosition.CENTER,
+        update = UpdateState.Available(Version(1, 1, 0))
+    )
 
     @Test
     fun low() = capture("low", controlling(NoiseState(level = NoiseLevel.LOW)))
@@ -58,10 +76,21 @@ class ScreenshotTest {
     @Config(qualifiers = "fr-w320dp-h534dp-xhdpi", fontScale = 2f)
     fun smallScreenLargeText() = capture("large-text", controlling(NoiseState(level = NoiseLevel.OFF)))
 
-    private fun capture(name: String, state: ScreenState, dark: Boolean = false, hasWidgetButton: Boolean = false) {
+    private fun capture(
+        name: String,
+        state: ScreenState,
+        dark: Boolean = false,
+        hasWidgetButton: Boolean = false,
+        pillPosition: PillPosition? = null,
+        update: UpdateState = UpdateState.None
+    ) {
         compose.mainClock.autoAdvance = false
         val actions = NoiseScreenActions(onAddWidget = {}.takeIf { hasWidgetButton })
-        compose.setContent { TunerTheme(dark = dark, dynamic = false) { NoiseScreen(state, actions) } }
+        compose.setContent {
+            TunerTheme(dark = dark, dynamic = false) {
+                NoiseScreen(state, actions, pillPosition = pillPosition, update = update)
+            }
+        }
         compose.mainClock.advanceTimeBy(5_000)
         // Roborazzi draws nothing unless it records.
         compose.onRoot().captureToImage()

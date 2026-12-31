@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # Pull request titles follow Conventional Commits: see pr-title.yml.
+    commit-message:
+      prefix: chore
     groups:
       gradle:
         patterns: ["*"]
@@ -12,6 +15,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    commit-message:
+      prefix: ci
     groups:
       actions:
         patterns: ["*"]

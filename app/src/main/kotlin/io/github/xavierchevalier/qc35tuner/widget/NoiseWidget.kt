@@ -1,12 +1,15 @@
 package io.github.xavierchevalier.qc35tuner.widget
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.DimenRes
 import androidx.annotation.IdRes
 import androidx.core.content.getSystemService
 import androidx.core.util.SizeFCompat
@@ -23,7 +26,7 @@ import io.github.xavierchevalier.qc35tuner.ui.MainActivity
  * The launcher only plays the transition between two drawings of the same layout. So every state and every size uses the
  * same one, and sets again everything that another may have changed.
  */
-class NoiseWidget(private val context: Context) {
+class NoiseWidget(private val context: Context, private val pillPosition: PillPosition = PillPosition.CENTER) {
     /** Each size must contain the previous one, even with small fonts: otherwise a wide widget would lose its names. */
     private val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
 
@@ -49,7 +52,7 @@ class NoiseWidget(private val context: Context) {
     /** @param size one of [sizes]. */
     fun draw(state: NoiseState, size: SizeFCompat): RemoteViews =
         RemoteViews(context.packageName, R.layout.widget).apply {
-            unfold(state.isConnected)
+            setInt(R.id.cells, "setGravity", pillPosition.gravity)
             setOnClickPendingIntent(R.id.pill, openApp())
 
             val hasProblem = state.problem != null
@@ -61,14 +64,28 @@ class NoiseWidget(private val context: Context) {
             // The text of the problem takes the place of the names, unless there is room for both.
             val hasNames = size == namesAndTitle || (size == names && !hasProblem)
             BUTTONS.forEach { drawButton(it, state, hasNames) }
+            placeGlyphs(state, hasStatus = hasProblemText || (!hasProblem && size == namesAndTitle), hasNames)
+            unfold(state.isConnected)
         }
+
+    /** Under the buttons, exactly where they have their icons. In the middle of the pill otherwise. */
+    private fun RemoteViews.placeGlyphs(state: NoiseState, hasStatus: Boolean, hasNames: Boolean) {
+        val side = if (state.isConnected) pixels(R.dimen.widget_padding) else 0
+        val top = if (state.isConnected && hasStatus) pixels(R.dimen.widget_status_height) else 0
+        val bottom = if (state.isConnected && hasNames) pixels(R.dimen.widget_name_height) else 0
+        setViewPadding(R.id.glyphs, side, side + top, side, side + bottom)
+        setBoolean(R.id.glyphs, SET_ENABLED, !(state.isConnected && state.isReading))
+    }
+
+    private fun pixels(@DimenRes size: Int) = context.resources.getDimensionPixelSize(size)
 
     /** The order matters: Android skips the fading of a view that is not visible yet, or not any more. */
     private fun RemoteViews.unfold(isUnfolded: Boolean) {
         if (isUnfolded) show(R.id.controls, true)
         setBoolean(R.id.content, SET_ENABLED, isUnfolded)
-        setBoolean(R.id.pill, SET_ENABLED, !isUnfolded)
         if (!isUnfolded) show(R.id.controls, false)
+        show(R.id.glyphs_trigger, isUnfolded)
+        BUTTONS.forEach { setBoolean(it.glyph, SET_ENABLED, !isUnfolded) }
     }
 
     private fun RemoteViews.drawButton(button: Button, state: NoiseState, hasNames: Boolean) {
@@ -77,8 +94,8 @@ class NoiseWidget(private val context: Context) {
         setOnClickPendingIntent(button.root, NoiseWidgetReceiver.selection(context, button.level))
         setContentDescription(button.root, button.level.describe(state, isSelected))
         setBoolean(button.chip, SET_ENABLED, isSelected)
-        show(button.icon, !isPending)
-        show(button.progress, isPending)
+        setViewVisibility(button.icon, if (isSelected) View.VISIBLE else View.INVISIBLE)
+        setBoolean(button.icon, SET_ENABLED, !isPending)
         show(button.name, hasNames)
     }
 
@@ -100,6 +117,15 @@ class NoiseWidget(private val context: Context) {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
+    /** "Left" is the left of the screen, as the app says, in every language. */
+    @get:SuppressLint("RtlHardcoded")
+    private val PillPosition.gravity: Int
+        get() = Gravity.CENTER_VERTICAL or when (this) {
+            PillPosition.LEFT -> Gravity.LEFT
+            PillPosition.CENTER -> Gravity.CENTER_HORIZONTAL
+            PillPosition.RIGHT -> Gravity.RIGHT
+        }
+
     private fun RemoteViews.show(@IdRes view: Int, isVisible: Boolean) =
         setViewVisibility(view, if (isVisible) View.VISIBLE else View.GONE)
 
@@ -108,7 +134,7 @@ class NoiseWidget(private val context: Context) {
         @param:IdRes val root: Int,
         @param:IdRes val chip: Int,
         @param:IdRes val icon: Int,
-        @param:IdRes val progress: Int,
+        @param:IdRes val glyph: Int,
         @param:IdRes val name: Int
     )
 
@@ -121,7 +147,7 @@ class NoiseWidget(private val context: Context) {
                 R.id.level_high,
                 R.id.level_high_chip,
                 R.id.level_high_icon,
-                R.id.level_high_progress,
+                R.id.glyph_high,
                 R.id.level_high_name
             ),
             Button(
@@ -129,7 +155,7 @@ class NoiseWidget(private val context: Context) {
                 R.id.level_low,
                 R.id.level_low_chip,
                 R.id.level_low_icon,
-                R.id.level_low_progress,
+                R.id.glyph_low,
                 R.id.level_low_name
             ),
             Button(
@@ -137,7 +163,7 @@ class NoiseWidget(private val context: Context) {
                 R.id.level_off,
                 R.id.level_off_chip,
                 R.id.level_off_icon,
-                R.id.level_off_progress,
+                R.id.glyph_off,
                 R.id.level_off_name
             )
         )

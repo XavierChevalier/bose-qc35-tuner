@@ -16,7 +16,7 @@
     <string name="noise_cancelling_level">Réduction de bruit : %1$s</string>
 
     <string name="permission_title">Connexion au casque</string>
-    <string name="permission_text">QC35 Tuner a besoin d’accéder aux appareils à proximité pour parler à votre casque. L’app n’utilise ni votre position ni Internet.</string>
+    <string name="permission_text">QC35 Tuner a besoin d’accéder aux appareils à proximité pour parler à votre casque. L’app n’utilise jamais votre position.</string>
     <string name="permission_action">Autoriser</string>
     <string name="permission_settings_text">Si rien ne se passe, autorisez les appareils à proximité dans les réglages de l’app, rubrique Autorisations.</string>
     <string name="permission_settings_action">Ouvrir les réglages</string>
@@ -43,5 +43,13 @@
 
     <string name="not_connected">Casque non connecté, ouvrir l’app</string>
     <string name="add_widget">Ajouter le widget</string>
+    <string name="update_available">Mettre à jour vers %1$s</string>
+    <string name="update_downloading">Téléchargement… %1$d %%</string>
+    <string name="update_install">Installer la version %1$s</string>
+    <string name="update_failed">Échec du téléchargement. Réessayer</string>
+    <string name="pill_position">Position du widget réduit</string>
+    <string name="pill_left">Gauche</string>
+    <string name="pill_center">Centre</string>
+    <string name="pill_right">Droite</string>
     <string name="widget_description">Réglez la réduction de bruit de votre QC35 depuis l’écran d’accueil</string>
 </resources>

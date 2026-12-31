@@ -9,8 +9,14 @@ import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.BmapConnection
 import io.github.xavierchevalier.qc35tuner.protocol.BmapSession
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.update.Release
+import io.github.xavierchevalier.qc35tuner.update.Releases
+import io.github.xavierchevalier.qc35tuner.widget.PillPosition
+import io.github.xavierchevalier.qc35tuner.widget.WidgetSettings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +69,40 @@ class FakeMemory : HeadphonesMemory {
 
     override suspend fun forgetLevel() {
         level.value = null
+    }
+}
+
+class FakeWidgetSettings : WidgetSettings {
+    override val pillPosition = MutableStateFlow(PillPosition.CENTER)
+
+    override suspend fun movePill(position: PillPosition) {
+        pillPosition.value = position
+    }
+}
+
+/** Publishes nothing until a test says so. */
+class FakeReleases : Releases {
+    var latest: Release? = null
+    var isOnline = true
+    var checks = 0
+    var downloads = 0
+
+    /** Called in the middle of the download. */
+    var onDownload: suspend () -> Unit = {}
+
+    override suspend fun latest(): Release? {
+        checks++
+        if (!isOnline) throw IOException("offline")
+        return latest
+    }
+
+    override suspend fun download(release: Release, destination: File, onProgress: (Int) -> Unit) {
+        downloads++
+        onProgress(50)
+        destination.writeText("half")
+        onDownload()
+        if (!isOnline) throw IOException("offline")
+        destination.writeText(release.version.toString())
     }
 }
 

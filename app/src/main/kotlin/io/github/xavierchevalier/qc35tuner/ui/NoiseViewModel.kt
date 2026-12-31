@@ -12,6 +12,10 @@ import io.github.xavierchevalier.qc35tuner.headphones.NoiseController
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.update.UpdateState
+import io.github.xavierchevalier.qc35tuner.update.Updater
+import io.github.xavierchevalier.qc35tuner.widget.PillPosition
+import io.github.xavierchevalier.qc35tuner.widget.WidgetSettings
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,7 +42,9 @@ sealed interface ScreenState {
 class NoiseViewModel(
     private val directory: HeadphonesDirectory,
     private val selector: HeadphonesSelector,
-    private val controller: NoiseController
+    private val controller: NoiseController,
+    private val widgetSettings: WidgetSettings,
+    private val updater: Updater
 ) : ViewModel() {
 
     /** What stands between the user and the controls, checked each time the app comes to the front. */
@@ -57,8 +63,15 @@ class NoiseViewModel(
     val state: StateFlow<ScreenState> = combine(setup, controller.state, ::toScreenState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ScreenState.Loading)
 
+    /** Null until it is read. */
+    val pillPosition: StateFlow<PillPosition?> = widgetSettings.pillPosition
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+
+    val update: StateFlow<UpdateState> = updater.state
+
     /** Permissions, Bluetooth, pairings and the level can all change while the app is in the background. */
     fun onResume() {
+        viewModelScope.launch { updater.check() }
         val current = setup.value
         if (current is Setup.Choosing && current.canCancel) chooseAgain() else returnToControls()
     }
@@ -71,6 +84,13 @@ class NoiseViewModel(
     }
 
     fun select(level: NoiseLevel) = launchToTheEnd { controller.select(level) }
+
+    fun movePill(position: PillPosition) = launchToTheEnd {
+        widgetSettings.movePill(position)
+        controller.redraw()
+    }
+
+    fun update() = launchToTheEnd { updater.update() }
 
     fun chooseAgain() {
         setup.value = directory.blocker()?.let(Setup::Blocked)
@@ -113,7 +133,13 @@ class NoiseViewModel(
 
         fun factory(container: AppContainer) = viewModelFactory {
             initializer {
-                NoiseViewModel(container.directory, container.selector, container.controller)
+                NoiseViewModel(
+                    container.directory,
+                    container.selector,
+                    container.controller,
+                    container.widgetSettings,
+                    container.updater
+                )
             }
         }
     }

@@ -170,8 +170,8 @@ class NoiseController(
     private suspend fun areHeadphonesConnected(): Boolean =
         selector.current()?.let { directory.isConnected(it) ?: isConnected.value } ?: false
 
-    /** One at a time, so that the last drawing shows the last state. */
-    private suspend fun redraw() = drawing.withLock {
+    /** Draws the last state again. One at a time, so that the last drawing shows the last state. */
+    suspend fun redraw() = drawing.withLock {
         if (isConnected.value == null) isConnected.compareAndSet(null, areHeadphonesConnected())
         onStateChanged(state.first())
     }

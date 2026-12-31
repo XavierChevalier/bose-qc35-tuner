@@ -9,7 +9,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
+import android.widget.LinearLayout
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkManager
@@ -120,9 +122,13 @@ class ReceiversTest {
         val widgets = shadowOf(AppWidgetManager.getInstance(app))
         val receiver = ComponentName(app, NoiseWidgetReceiver::class.java)
         widgets.addBoundWidget(1, AppWidgetProviderInfo().apply { provider = receiver })
-        AppContainer.forDevice(app).controller.announce(NoiseLevel.HIGH)
+        val container = AppContainer.forDevice(app)
+        container.widgetSettings.movePill(PillPosition.RIGHT)
+        container.controller.announce(NoiseLevel.HIGH)
         val widget = widgets.getViewFor(1)
-        assertThat(widget.findViewById<View>(R.id.level_high_progress).visibility).isEqualTo(View.VISIBLE)
+        val gravity = widget.findViewById<LinearLayout>(R.id.cells).gravity
+        assertThat(gravity and Gravity.HORIZONTAL_GRAVITY_MASK).isEqualTo(Gravity.RIGHT)
+        assertThat(widget.findViewById<View>(R.id.level_high_icon).isEnabled).isFalse()
 
         mapOf(
             R.id.level_high to NoiseLevel.HIGH,

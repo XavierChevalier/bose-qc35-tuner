@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+The three pieces of the headphones of the pill, and the three levels they turn into.
+
+Android can only morph two paths made of the same commands: here, always six curves. Each piece is drawn in its own cell
+of 24 units. In the pill, the centers of the cells are a third of 40 dp apart, so the cups are shifted by 13.33.
+-->
+<resources>
+    <string name="glyph_high_piece" translatable="false">M18.83,16 C18.83,16.08 18.83,16.17 18.83,16.25 C18.83,16.33 18.83,16.42 18.83,16.5 C18.83,16.58 18.83,16.67 18.83,16.75 C18.83,16.83 18.83,16.92 18.83,17 C18.83,17.08 18.83,17.17 18.83,17.25 C18.83,17.33 18.83,17.42 18.83,17.5</string>
+    <string name="glyph_high_level" translatable="false">M3,12 C4,12 5,12 6,12 C7,12 8,12 9,12 C10,12 11,12 12,12 C13,12 14,12 15,12 C16,12 17,12 18,12 C19,12 20,12 21,12</string>
+    <string name="glyph_low_piece" translatable="false">M4,15 C4,14 4,13 4,12 C4,9.88 4.84,7.84 6.34,6.34 C7.84,4.84 9.88,4 12,4 C14.12,4 16.16,4.84 17.66,6.34 C19.16,7.84 20,9.88 20,12 C20,13 20,14 20,15</string>
+    <string name="glyph_low_level" translatable="false">M3,12 C4,9.4 5,9.4 6,12 C7,14.6 8,14.6 9,12 C10,9.4 11,9.4 12,12 C13,14.6 14,14.6 15,12 C16,9.4 17,9.4 18,12 C19,14.6 20,14.6 21,12</string>
+    <string name="glyph_off_piece" translatable="false">M5.17,16 C5.17,16.08 5.17,16.17 5.17,16.25 C5.17,16.33 5.17,16.42 5.17,16.5 C5.17,16.58 5.17,16.67 5.17,16.75 C5.17,16.83 5.17,16.92 5.17,17 C5.17,17.08 5.17,17.17 5.17,17.25 C5.17,17.33 5.17,17.42 5.17,17.5</string>
+    <string name="glyph_off_level" translatable="false">M3,12 C4,3 5,3 6,12 C7,21 8,21 9,12 C10,3 11,3 12,12 C13,21 14,21 15,12 C16,3 17,3 18,12 C19,21 20,21 21,12</string>
+</resources>

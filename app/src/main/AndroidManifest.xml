@@ -2,11 +2,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Talking to headphones that are already paired. No scan, so no location. No internet either: see ManifestTest. -->
+    <!-- Talking to headphones that are already paired. No scan, so no location. See ManifestTest. -->
     <uses-permission
         android:name="android.permission.BLUETOOTH"
         android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- To look for a new version of the app on GitHub, and to install it when the user asks. The app is not on the Play
+         Store, whose rules this warning is about. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:ignore="RequestInstallPackagesPolicy" />
 
     <!-- Goes with RescheduleReceiver, below. -->
     <uses-permission
@@ -26,6 +33,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Tuner"
+        android:usesCleartextTraffic="false"
         tools:targetApi="s">
 
         <activity
@@ -62,6 +70,16 @@
                 <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
         </receiver>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
 
         <!-- WorkManager enables this receiver while some work is waiting, and disables it afterwards. Each time, Android
              resets the widgets of the app: they would blink after each tap. Its role is to start the work again after a

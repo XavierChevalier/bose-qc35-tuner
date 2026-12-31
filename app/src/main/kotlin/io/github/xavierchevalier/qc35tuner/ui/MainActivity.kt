@@ -59,7 +59,10 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun App() {
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val pillPosition by viewModel.pillPosition.collectAsStateWithLifecycle()
+        val update by viewModel.update.collectAsStateWithLifecycle()
         var canAddWidget by remember { mutableStateOf(false) }
+        var hasWidget by remember { mutableStateOf(false) }
 
         // Android asks to explain the permission after a first refusal. When it does not, the user either closed the
         // dialog or refused for good, and in the second case only the settings of the app can grant the permission.
@@ -72,8 +75,8 @@ class MainActivity : ComponentActivity() {
         // Also runs when a permission dialog closes, or when coming back from the settings.
         LifecycleResumeEffect(viewModel) {
             viewModel.onResume()
-            canAddWidget =
-                widgets?.run { isRequestPinAppWidgetSupported && getAppWidgetIds(widget).isEmpty() } == true
+            hasWidget = widgets?.getAppWidgetIds(widget)?.isNotEmpty() == true
+            canAddWidget = !hasWidget && widgets?.isRequestPinAppWidgetSupported == true
             registerReceiver(bluetoothWatcher, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
             onPauseOrDispose { unregisterReceiver(bluetoothWatcher) }
         }
@@ -84,6 +87,8 @@ class MainActivity : ComponentActivity() {
 
         NoiseScreen(
             state = state,
+            update = update,
+            pillPosition = pillPosition.takeIf { hasWidget },
             actions = NoiseScreenActions(
                 onSelect = viewModel::select,
                 onRetry = viewModel::onResume,
@@ -100,7 +105,9 @@ class MainActivity : ComponentActivity() {
                 onAddWidget = {
                     widgets?.requestPinAppWidget(widget, null, null)
                     Unit
-                }.takeIf { canAddWidget }
+                }.takeIf { canAddWidget },
+                onMovePill = viewModel::movePill,
+                onUpdate = viewModel::update
             )
         )
     }

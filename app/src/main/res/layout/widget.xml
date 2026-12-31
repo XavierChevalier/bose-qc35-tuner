@@ -4,15 +4,20 @@ The panel is a pill while the headphones are away, and takes all the cells of th
 
 The launcher keeps these views from one state to the next, and plays the transition by itself:
 - animateLayoutChanges: the panel follows the size of what it contains;
-- stateListAnimator: what is enabled appears, what is disabled fades out.
+- stateListAnimator: the buttons fade, the icon of a level being applied breathes;
+- the drawings of res/drawable/glyph_*.xml: the headphones turn into the icons of the levels.
 
 Keep stateListAnimator on views that are neither texts nor buttons. These can start it as soon as they are created, on
 the background thread of the launcher, which would then show an error instead of the widget.
 -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Its gravity places the pill, and the side from which the panel grows: only a LinearLayout lets the app change it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cells"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="horizontal"
     tools:ignore="UnusedAttribute,UselessParent">
 
     <!-- With this id and clipToOutline, launchers leave the rounded corners to the widget. They would otherwise cut it
@@ -21,21 +26,57 @@ the background thread of the launcher, which would then show an error instead of
         android:id="@android:id/background"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
         android:animateLayoutChanges="true"
         android:background="@drawable/widget_panel"
         android:clipToOutline="true">
 
-        <ImageView
+        <FrameLayout
             android:id="@+id/pill"
             android:layout_width="@dimen/widget_pill"
             android:layout_height="@dimen/widget_pill"
-            android:layout_gravity="center"
-            android:contentDescription="@string/not_connected"
-            android:scaleType="center"
-            android:src="@drawable/ic_headphones"
-            android:stateListAnimator="@animator/widget_pill"
-            android:tint="@color/widget_on_surface_variant" />
+            android:contentDescription="@string/not_connected" />
+
+        <!-- The headphones of the pill, whose pieces turn into the levels while they slide to their buttons. They are
+             backgrounds, because Android places these again at each step of the transition. -->
+        <LinearLayout
+            android:id="@+id/glyphs"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:animateLayoutChanges="true"
+            android:baselineAligned="false"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="horizontal"
+            android:stateListAnimator="@animator/widget_pulse">
+
+            <FrameLayout
+                android:id="@+id/glyph_high"
+                style="@style/Widget.Tuner.Glyph"
+                android:background="@drawable/glyph_high" />
+
+            <FrameLayout
+                android:id="@+id/glyph_low"
+                style="@style/Widget.Tuner.Glyph"
+                android:background="@drawable/glyph_low" />
+
+            <FrameLayout
+                android:id="@+id/glyph_off"
+                style="@style/Widget.Tuner.Glyph"
+                android:background="@drawable/glyph_off" />
+
+            <!-- Nothing to see: Android only plays a transition when a view appears or disappears. -->
+            <FrameLayout
+                android:id="@+id/glyphs_trigger"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Empty. A FrameLayout only stretches its match_parent children, such as the glyphs, when it has several. -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            tools:ignore="UselessLeaf" />
 
         <FrameLayout
             android:id="@+id/controls"
@@ -67,7 +108,8 @@ the background thread of the launcher, which would then show an error instead of
                     android:layout_width="match_parent"
                     android:layout_height="match_parent">
 
-                    <!-- The minimum size is here, not on a parent, for the buttons to share it. -->
+                    <!-- The minimum size is here, not on a parent, for the buttons to share it. Their icons are not
+                         compound drawables, because they breathe without the names. -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
@@ -82,17 +124,14 @@ the background thread of the launcher, which would then show an error instead of
 
                             <LinearLayout
                                 android:id="@+id/level_high_chip"
-                                style="@style/Widget.Tuner.Level.Chip">
+                                style="@style/Widget.Tuner.Level.Chip"
+                                tools:ignore="UseCompoundDrawables">
 
                                 <ImageView
                                     android:id="@+id/level_high_icon"
                                     style="@style/Widget.Tuner.Level.Icon"
                                     android:importantForAccessibility="no"
                                     android:src="@drawable/ic_level_high" />
-
-                                <ProgressBar
-                                    android:id="@+id/level_high_progress"
-                                    style="@style/Widget.Tuner.Level.Progress" />
 
                                 <TextView
                                     android:id="@+id/level_high_name"
@@ -107,17 +146,14 @@ the background thread of the launcher, which would then show an error instead of
 
                             <LinearLayout
                                 android:id="@+id/level_low_chip"
-                                style="@style/Widget.Tuner.Level.Chip">
+                                style="@style/Widget.Tuner.Level.Chip"
+                                tools:ignore="UseCompoundDrawables">
 
                                 <ImageView
                                     android:id="@+id/level_low_icon"
                                     style="@style/Widget.Tuner.Level.Icon"
                                     android:importantForAccessibility="no"
                                     android:src="@drawable/ic_level_low" />
-
-                                <ProgressBar
-                                    android:id="@+id/level_low_progress"
-                                    style="@style/Widget.Tuner.Level.Progress" />
 
                                 <TextView
                                     android:id="@+id/level_low_name"
@@ -132,17 +168,14 @@ the background thread of the launcher, which would then show an error instead of
 
                             <LinearLayout
                                 android:id="@+id/level_off_chip"
-                                style="@style/Widget.Tuner.Level.Chip">
+                                style="@style/Widget.Tuner.Level.Chip"
+                                tools:ignore="UseCompoundDrawables">
 
                                 <ImageView
                                     android:id="@+id/level_off_icon"
                                     style="@style/Widget.Tuner.Level.Icon"
                                     android:importantForAccessibility="no"
                                     android:src="@drawable/ic_level_off" />
-
-                                <ProgressBar
-                                    android:id="@+id/level_off_progress"
-                                    style="@style/Widget.Tuner.Level.Progress" />
 
                                 <TextView
                                     android:id="@+id/level_off_name"
@@ -165,4 +198,4 @@ the background thread of the launcher, which would then show an error instead of
             </LinearLayout>
         </FrameLayout>
     </FrameLayout>
-</FrameLayout>
+</LinearLayout>

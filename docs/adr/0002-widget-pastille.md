@@ -12,7 +12,9 @@ Le widget doit prendre le moins de place possible sans casque connecté, puis se
 
 ## Dessiner et animer
 
-Le widget est transparent, à l'exception d'un panneau centré : une pastille de 40 dp sans casque, toute la surface avec.
+Le widget est transparent, à l'exception d'un panneau : une pastille de 40 dp sans casque, toute la surface avec. L'utilisateur place la pastille à gauche, au centre ou à droite. La racine est un `LinearLayout`, car `RemoteViews` peut changer sa gravité, mais pas celle d'un enfant dans un `FrameLayout`.
+
+Le réglage se trouve dans l'application et vaut pour tous les widgets. Un écran de configuration par widget s'ouvrirait de force à chaque ajout avant Android 12.
 
 | Option | Résultat |
 | --- | --- |
@@ -21,13 +23,20 @@ Le widget est transparent, à l'exception d'un panneau centré : une pastille de
 | Une suite de mises à jour rapprochées | Dépend du processus de l'application et des délais du lanceur : saccadé |
 | `RemoteViews` et une seule mise en page XML | Le lanceur garde les vues et joue lui-même la transition |
 
-La dernière option est retenue. `animateLayoutChanges` fait grandir le panneau, `stateListAnimator` fait disparaître l'icône puis apparaître les boutons. L'ensemble dure moins d'une demi-seconde.
+La dernière option est retenue. L'ensemble dure moins d'une demi-seconde :
+
+- `animateLayoutChanges` fait grandir le panneau et glisser les dessins ;
+- les trois morceaux du casque (écouteur, arceau, écouteur) se transforment en icônes de niveaux, avec un `animated-selector` par morceau. Android ne sait transformer un tracé qu'en un autre fait des mêmes commandes : ceux de `glyphs.xml` ont tous six courbes ;
+- `stateListAnimator` fait apparaître les boutons.
+
+Aucun indicateur tournant : l'icône du niveau demandé respire jusqu'à la réponse du casque. Le mouvement commence après 0,2 s, pour ne pas clignoter si la réponse est immédiate, et s'arrête seul au bout de 30 s.
 
 Règles à respecter dans `NoiseWidget` :
 
 - tous les états et toutes les tailles utilisent la même mise en page, sinon le lanceur recrée les vues ;
 - chaque dessin fixe à nouveau tout ce qu'un autre a pu modifier ;
 - l'application ne modifie jamais la déclaration de ses composants pendant son fonctionnement, car Android redessine alors ses widgets à partir de rien (voir plus bas) ;
+- les dessins qui se transforment sont placés sous les boutons par des marges calculées dans `placeGlyphs` : les hauteurs des textes sont donc fixées dans `dimens.xml` ;
 - le panneau garde l'identifiant `@android:id/background` et `clipToOutline`, sinon les lanceurs d'Android 12 et suivants rognent le widget dès le début du repli.
 
 `NoiseWidgetTest` vérifie le résultat avec le code d'Android qui reçoit les mises à jour, image par image. Pour les composants, `ManifestTest` ne surveille que le récepteur de WorkManager.

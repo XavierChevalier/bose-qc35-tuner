@@ -18,7 +18,7 @@
     <string name="noise_cancelling_level">Noise cancelling: %1$s</string>
 
     <string name="permission_title">Connect to your headphones</string>
-    <string name="permission_text">QC35 Tuner needs access to nearby devices to talk to your headphones. It never uses your location or the internet.</string>
+    <string name="permission_text">QC35 Tuner needs access to nearby devices to talk to your headphones. It never uses your location.</string>
     <string name="permission_action">Allow</string>
     <string name="permission_settings_text">If nothing happens, allow nearby devices in the settings of the app, under Permissions.</string>
     <string name="permission_settings_action">Open the settings</string>
@@ -45,5 +45,13 @@
 
     <string name="not_connected">Headphones not connected, open the app</string>
     <string name="add_widget">Add the widget</string>
+    <string name="update_available">Update to %1$s</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_install">Install %1$s</string>
+    <string name="update_failed">Download failed. Try again</string>
+    <string name="pill_position">Position of the folded widget</string>
+    <string name="pill_left">Left</string>
+    <string name="pill_center">Center</string>
+    <string name="pill_right">Right</string>
     <string name="widget_description">Change the noise cancelling of your QC35 from the home screen</string>
 </resources>

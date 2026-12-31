@@ -1,6 +1,10 @@
 package io.github.xavierchevalier.qc35tuner.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -18,6 +22,9 @@ import io.github.xavierchevalier.qc35tuner.headphones.Headphones
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.update.UpdateState
+import io.github.xavierchevalier.qc35tuner.update.Version
+import io.github.xavierchevalier.qc35tuner.widget.PillPosition
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -145,6 +152,55 @@ class NoiseScreenTest {
     }
 
     @Test
+    fun `lets the user place the folded widget`() {
+        val positions = mutableListOf<PillPosition>()
+        show(controlling(NoiseState()), NoiseScreenActions(onMovePill = positions::add), PillPosition.CENTER)
+        level("Center").assertIsSelected()
+
+        level("Left").performScrollTo().performClick()
+        level("Right").performClick()
+
+        assertThat(positions).containsExactly(PillPosition.LEFT, PillPosition.RIGHT).inOrder()
+    }
+
+    @Test
+    fun `does not speak of the folded widget when there is none`() {
+        show(controlling(NoiseState()))
+
+        compose.onNodeWithText("Position of the folded widget").assertDoesNotExist()
+    }
+
+    @Test
+    fun `tells how the update goes`() {
+        val version = Version(1, 1, 0)
+        var update by mutableStateOf<UpdateState>(UpdateState.None)
+        var updates = 0
+
+        fun change(next: UpdateState) {
+            update = next
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(100)
+        }
+        compose.setContent {
+            TunerTheme {
+                NoiseScreen(controlling(NoiseState()), NoiseScreenActions(onUpdate = { updates++ }), update = update)
+            }
+        }
+        compose.onNodeWithText("Update", substring = true).assertDoesNotExist()
+
+        change(UpdateState.Available(version))
+        compose.onNodeWithText("Update to 1.1.0").performScrollTo().performClick()
+        change(UpdateState.Downloading(version, 40))
+        compose.onNodeWithText("Downloading… 40%").assertIsNotEnabled()
+        change(UpdateState.Available(version, hasFailed = true))
+        compose.onNodeWithText("Download failed. Try again").performClick()
+        change(UpdateState.Downloaded(version))
+        compose.onNodeWithText("Install 1.1.0").performClick()
+
+        assertThat(updates).isEqualTo(3)
+    }
+
+    @Test
     fun `asks for the permission`() {
         var requests = 0
         show(ScreenState.PermissionNeeded, NoiseScreenActions(onAllow = { requests++ }))
@@ -187,8 +243,12 @@ class NoiseScreenTest {
         assertThat(openings).isEqualTo(1)
     }
 
-    private fun show(state: ScreenState, actions: NoiseScreenActions = NoiseScreenActions()) {
-        compose.setContent { TunerTheme { NoiseScreen(state, actions) } }
+    private fun show(
+        state: ScreenState,
+        actions: NoiseScreenActions = NoiseScreenActions(),
+        pillPosition: PillPosition? = null
+    ) {
+        compose.setContent { TunerTheme { NoiseScreen(state, actions, pillPosition = pillPosition) } }
         compose.mainClock.advanceTimeByFrame()
     }
 
