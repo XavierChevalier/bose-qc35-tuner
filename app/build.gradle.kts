@@ -4,9 +4,8 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
-val appVersion = "0.1.0" // x-release-please-version
-
-/** Only there when a release is built: see release.yml. */
+/** Both are only there when a release is built: see scripts/release.sh. */
+val appVersion = providers.environmentVariable("APP_VERSION").getOrElse("0.0.1")
 val signingKeystore = providers.environmentVariable("SIGNING_KEYSTORE")
 
 android {

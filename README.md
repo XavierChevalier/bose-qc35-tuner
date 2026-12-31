@@ -47,27 +47,33 @@ Il faut un JDK 21 et le SDK Android 37.2. Android Studio installe les deux.
 
 ```sh
 ./gradlew ktlintCheck :protocol:test :app:testDebugUnitTest :app:lintDebug
+bashx test scripts # avec https://github.com/XavierChevalier/bashx
 ./gradlew :app:testDebugUnitTest -Pscreenshots # redessine docs/screenshots
 ```
 
-Les tests s'exécutent sans téléphone ni casque. L'intégration continue lance les mêmes vérifications sur chaque pull request, et construit la version optimisée.
+Les tests s'exécutent sans téléphone ni casque. L'intégration continue (`.gitea/workflows/ci.yml`) lance les mêmes vérifications sur chaque pull request, et construit la version optimisée.
 
 ## Publier une version
 
-Tout est automatique. À chaque fusion dans `main`, une fois la vérification réussie, le workflow `Release` :
+Le développement se fait sur une forge Gitea privée. Le dépôt GitHub n'en est qu'une copie publique, où les téléphones trouvent les nouvelles versions : tout changement passe par Gitea.
 
-1. calcule la version suivante à partir des titres des pull requests, avec [release-please](https://github.com/googleapis/release-please) ;
-2. ouvre et fusionne lui-même la pull request `chore: release X.Y.Z`, qui met à jour la version et `CHANGELOG.md` ;
-3. crée le tag et la release GitHub, puis y attache l'application signée.
+Tout est automatique. À chaque fusion dans `main`, une fois les vérifications réussies, `scripts/release.sh` :
 
-Les pull requests se fusionnent avec « Squash and merge ». Leur titre suit [Conventional Commits](https://www.conventionalcommits.org/fr/) : `fix: …` publie un correctif, `feat: …` une version mineure, `feat!: …` une version incompatible. `docs`, `ci`, `chore`, `refactor` et `test` ne publient rien à eux seuls.
+1. recopie `main` sur GitHub ;
+2. calcule la version suivante à partir des commits (`scripts/next-version.sh`), et s'arrête là si aucun ne mérite une version ;
+3. construit et signe l'application, puis la publie sur GitHub et sur Gitea.
 
-À faire une seule fois :
+Les titres des commits et des pull requests suivent [Conventional Commits](https://www.conventionalcommits.org/fr/) : `fix: …` publie un correctif, `feat: …` une version mineure, `feat!: …` une version incompatible. `docs`, `ci`, `chore`, `refactor` et `test` ne publient rien à eux seuls. Une publication interrompue reprend quand on relance le workflow.
 
-- lancer `scripts/create-signing-key.sh` sur un ordinateur avec un JDK et `gh`. Il crée la clé de signature et la confie à GitHub Actions. **Gardez une copie de son dossier** : sans cette clé, il faudrait désinstaller l'application pour installer la version suivante ;
-- dans Settings › Actions › General, cocher « Allow GitHub Actions to create and approve pull requests ».
+Le workflow a besoin de trois secrets dans les réglages Actions du dépôt Gitea :
 
-Sans la clé, le workflow s'arrête en erreur avant de publier quoi que ce soit.
+| Secret | Contenu |
+| --- | --- |
+| `SIGNING_KEYSTORE_BASE64` | La clé de signature (PKCS12, alias `release`), en base64. **À sauvegarder** : sans elle, il faudrait désinstaller l'application pour installer la version suivante |
+| `SIGNING_PASSWORD` | Le mot de passe de la clé |
+| `MIRROR_TOKEN` | Un jeton GitHub limité à ce dépôt, avec le seul droit « Contents » en écriture. À renouveler quand il expire |
+
+S'il en manque un, le workflow s'arrête en erreur avant de publier quoi que ce soit.
 
 ## Organisation du code
 

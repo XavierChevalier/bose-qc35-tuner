@@ -1,0 +1,78 @@
+# CI and releases, on the self-hosted Gitea. GitHub only holds a public copy, where phones find the new versions.
+#
+# The runner runs jobs directly in its container: unprivileged user, no Docker, 8 GB shared by two jobs, their checkouts
+# included. So everything is one job, whose steps run in a row, and scripts/toolchain.sh brings the JDK and the Android SDK.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # releases
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # On main, a run may be publishing.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    name: Checks and release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # About 4 GB at most, instead of 7: the runner has 8 for two jobs.
+      GRADLE_FLAGS: >-
+        --no-daemon --no-parallel --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g
+        -Pkotlin.compiler.execution.strategy=in-process
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the version is computed from the history
+          persist-credentials: false
+
+      # It becomes a commit message on main, from which the version is computed.
+      - name: The title follows Conventional Commits
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: scripts/next-version.sh --check-title "${TITLE}"
+
+      - name: JDK and Android SDK
+        run: scripts/toolchain.sh >>"${GITHUB_ENV}"
+
+      - name: Tests of the scripts
+        run: bashx test scripts
+
+      # One after the other, to spare the memory of the runner.
+      - name: Style and tests
+        run: ./gradlew ${GRADLE_FLAGS} --continue ktlintCheck :protocol:test :app:testDebugUnitTest
+
+      - name: Lint
+        run: ./gradlew ${GRADLE_FLAGS} :app:lintDebug
+
+      - name: Optimized build
+        run: ./gradlew ${GRADLE_FLAGS} :app:assembleRelease
+
+      # v4 refuses servers other than github.com.
+      - name: Keep the reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v3
+        with:
+          name: reports
+          path: "*/build/reports"
+          retention-days: 7
+
+      - name: Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GITEA_API: ${{ github.api_url }}
+          GITEA_REPOSITORY: ${{ github.repository }}
+          GITEA_TOKEN: ${{ github.token }}
+          MIRROR_TOKEN: ${{ secrets.MIRROR_TOKEN }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: scripts/release.sh

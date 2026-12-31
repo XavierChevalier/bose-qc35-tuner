@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 
-/** The releases of the repository, that release.yml publishes. */
+/** The releases of the public copy of the repository, that scripts/release.sh publishes. */
 class GitHubReleases(
     private val dispatcher: CoroutineDispatcher,
     private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
