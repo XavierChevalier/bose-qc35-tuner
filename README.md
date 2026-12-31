@@ -8,7 +8,7 @@ Une application Android et son widget pour régler la réduction de bruit d'un c
   <img src="docs/screenshots/unreachable.png" width="200" alt="Écran de l'application quand le casque est injoignable">
 </p>
 
-Sans casque connecté, le widget se réduit à une petite pastille. Il se déploie quand le casque se connecte :
+Sans casque connecté, le widget se réduit à une petite pastille. Quand le casque se connecte, elle s'étire et le dessin du casque se transforme en trois niveaux :
 
 <p><img src="docs/screenshots/widget-unfolding.png" width="560" alt="Six étapes du déploiement du widget, de la pastille aux trois boutons"></p>
 
@@ -23,6 +23,8 @@ Il faut un téléphone sous Android 8.0 ou plus récent, et un QC35 ou QC35 II d
 3. Touchez « Ajouter le widget » pour retrouver les trois boutons sur l'écran d'accueil. Un appui long permet d'en changer la taille. Si la place manque, il ne reste que les icônes.
 
 Tant que le casque n'est pas connecté, toucher la pastille ouvre l'application.
+
+Une fois le widget en place, l'application propose de ranger la pastille à gauche, au centre ou à droite de ses cases. Le widget se déploie alors depuis ce côté. Le réglage vaut pour tous les exemplaires du widget.
 
 Si le casque est injoignable, vérifiez qu'il est allumé et fermez l'application Bose : il n'accepte qu'une connexion de contrôle à la fois. Un QC35 de première génération doit avoir un logiciel en version 1.3.2 ou plus récente.
 
@@ -51,7 +53,7 @@ Les tests s'exécutent sans téléphone ni casque. L'intégration continue lance
 | `:protocol` | Format des paquets et conversation avec le casque. Kotlin pur, sans Android |
 | `:app` `headphones` | Règles de l'application : quel casque, quel niveau, quel problème. Définit les interfaces dont elle a besoin |
 | `:app` `bluetooth` | Connexion au casque et liste des casques associés |
-| `:app` `storage` | Casque choisi et dernier niveau connu |
+| `:app` `storage` | Casque choisi, dernier niveau connu et position de la pastille |
 | `:app` `ui` | Écran en Jetpack Compose |
 | `:app` `widget` | Widget, et suivi de la connexion du casque |
 

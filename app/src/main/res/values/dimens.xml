@@ -3,6 +3,9 @@
     <dimen name="widget_radius">24dp</dimen>
     <dimen name="widget_button_radius">18dp</dimen>
     <dimen name="widget_padding">6dp</dimen>
+    <!-- Heights of the texts, that the drawing underneath has to avoid. -->
+    <dimen name="widget_name_height">16sp</dimen>
+    <dimen name="widget_status_height">20sp</dimen>
     <dimen name="widget_pill">40dp</dimen>
     <!-- Larger than any screen, so that what contains it takes all the room it is offered. -->
     <dimen name="widget_all_the_room">4000dp</dimen>

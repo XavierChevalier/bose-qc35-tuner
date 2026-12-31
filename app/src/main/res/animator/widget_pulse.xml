@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Disabled: breathes while the headphones are asked something. The delay hides it when they answer at once. It stops
+     by itself, at rest, in case the app is killed before the answer. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="true">
+        <set>
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="alpha"
+                android:valueTo="1" />
+
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="scaleX"
+                android:valueTo="1" />
+
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="scaleY"
+                android:valueTo="1" />
+        </set>
+    </item>
+    <item>
+        <set>
+            <objectAnimator
+                android:duration="500"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="alpha"
+                android:repeatCount="59"
+                android:repeatMode="reverse"
+                android:startOffset="200"
+                android:valueTo="0.5" />
+
+            <objectAnimator
+                android:duration="500"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="scaleX"
+                android:repeatCount="59"
+                android:repeatMode="reverse"
+                android:startOffset="200"
+                android:valueTo="0.8" />
+
+            <objectAnimator
+                android:duration="500"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="scaleY"
+                android:repeatCount="59"
+                android:repeatMode="reverse"
+                android:startOffset="200"
+                android:valueTo="0.8" />
+        </set>
+    </item>
+</selector>

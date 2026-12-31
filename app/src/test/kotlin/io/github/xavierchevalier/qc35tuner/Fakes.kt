@@ -9,6 +9,8 @@ import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.BmapConnection
 import io.github.xavierchevalier.qc35tuner.protocol.BmapSession
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.widget.PillPosition
+import io.github.xavierchevalier.qc35tuner.widget.WidgetSettings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -63,6 +65,14 @@ class FakeMemory : HeadphonesMemory {
 
     override suspend fun forgetLevel() {
         level.value = null
+    }
+}
+
+class FakeWidgetSettings : WidgetSettings {
+    override val pillPosition = MutableStateFlow(PillPosition.CENTER)
+
+    override suspend fun movePill(position: PillPosition) {
+        pillPosition.value = position
     }
 }
 

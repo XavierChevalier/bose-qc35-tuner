@@ -8,9 +8,11 @@ class TestApp : TunerApp() {
     val directory = FakeDirectory()
     val memory = FakeMemory()
     val link = FakeLink()
+    val widgetSettings = FakeWidgetSettings()
 
     /** What the widget was asked to show, the latest last. */
     val drawings = CopyOnWriteArrayList<NoiseState>()
 
-    override val container = AppContainer(directory, memory, link, onStateChanged = { state -> drawings += state })
+    override val container =
+        AppContainer(directory, memory, widgetSettings, link, onStateChanged = { state -> drawings += state })
 }

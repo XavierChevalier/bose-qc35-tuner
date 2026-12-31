@@ -6,12 +6,14 @@ import io.github.xavierchevalier.qc35tuner.AppContainer
 import io.github.xavierchevalier.qc35tuner.FakeDirectory
 import io.github.xavierchevalier.qc35tuner.FakeLink
 import io.github.xavierchevalier.qc35tuner.FakeMemory
+import io.github.xavierchevalier.qc35tuner.FakeWidgetSettings
 import io.github.xavierchevalier.qc35tuner.QC35
 import io.github.xavierchevalier.qc35tuner.SPEAKER
 import io.github.xavierchevalier.qc35tuner.connected
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.widget.PillPosition
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -33,9 +35,19 @@ class NoiseViewModelTest {
     private val directory = FakeDirectory()
     private val memory = FakeMemory()
     private val link = FakeLink(level = NoiseLevel.HIGH)
+    private val widgetSettings = FakeWidgetSettings()
+
+    /** Where the pill was each time the widget was drawn. */
+    private val drawnAt = mutableListOf<PillPosition>()
     private val viewModel by lazy {
-        AppContainer(directory, memory, link, onStateChanged = {})
-            .run { NoiseViewModel(directory, selector, controller) }
+        AppContainer(
+            directory,
+            memory,
+            widgetSettings,
+            link,
+            onStateChanged = { drawnAt += widgetSettings.pillPosition.value }
+        )
+            .run { NoiseViewModel(directory, selector, controller, widgetSettings) }
     }
 
     @Before
@@ -163,6 +175,16 @@ class NoiseViewModelTest {
         link.answer()
 
         assertThat(link.applied).containsExactly(NoiseLevel.OFF)
+    }
+
+    @Test
+    fun `moves the pill of the widget at once`() = observing {
+        backgroundScope.launch { viewModel.pillPosition.collect {} }
+
+        viewModel.movePill(PillPosition.RIGHT)
+
+        assertThat(viewModel.pillPosition.value).isEqualTo(PillPosition.RIGHT)
+        assertThat(drawnAt).containsExactly(PillPosition.RIGHT)
     }
 
     @Test

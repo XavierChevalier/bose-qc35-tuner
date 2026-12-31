@@ -43,5 +43,9 @@
 
     <string name="not_connected">Casque non connecté, ouvrir l’app</string>
     <string name="add_widget">Ajouter le widget</string>
+    <string name="pill_position">Position du widget réduit</string>
+    <string name="pill_left">Gauche</string>
+    <string name="pill_center">Centre</string>
+    <string name="pill_right">Droite</string>
     <string name="widget_description">Réglez la réduction de bruit de votre QC35 depuis l’écran d’accueil</string>
 </resources>

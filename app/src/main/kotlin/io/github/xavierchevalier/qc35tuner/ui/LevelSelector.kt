@@ -1,9 +1,12 @@
 package io.github.xavierchevalier.qc35tuner.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,16 +17,18 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -35,6 +40,7 @@ import io.github.xavierchevalier.qc35tuner.R
 import io.github.xavierchevalier.qc35tuner.icon
 import io.github.xavierchevalier.qc35tuner.label
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import kotlinx.coroutines.delay
 
 /** One large button per level, within reach of the thumb. */
 @Composable
@@ -89,13 +95,12 @@ private fun LevelButton(
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-            if (isPending) {
-                CircularProgressIndicator(Modifier.size(22.dp), color = content, strokeWidth = 2.dp)
-            } else {
-                Icon(painterResource(level.icon), contentDescription = null, tint = content)
-            }
-        }
+        Icon(
+            painter = painterResource(level.icon),
+            contentDescription = null,
+            modifier = Modifier.size(28.dp).padding(2.dp).breathing(isPending),
+            tint = content
+        )
         Text(
             text = name,
             color = content,
@@ -106,5 +111,24 @@ private fun LevelButton(
             maxLines = 1,
             style = MaterialTheme.typography.labelLarge
         )
+    }
+}
+
+/** The same movement as in the widget: see widget_pulse.xml. The delay hides it when the headphones answer at once. */
+@Composable
+private fun Modifier.breathing(isActive: Boolean): Modifier {
+    val breath = remember { Animatable(0f) }
+    LaunchedEffect(isActive) {
+        if (isActive) {
+            delay(200)
+            breath.animateTo(1f, infiniteRepeatable(tween(500), RepeatMode.Reverse))
+        } else {
+            breath.animateTo(0f, tween(200))
+        }
+    }
+    return graphicsLayer {
+        alpha = 1f - 0.5f * breath.value
+        scaleX = 1f - 0.2f * breath.value
+        scaleY = scaleX
     }
 }

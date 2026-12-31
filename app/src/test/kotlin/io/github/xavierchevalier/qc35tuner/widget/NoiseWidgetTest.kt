@@ -51,6 +51,40 @@ class NoiseWidgetTest {
     }
 
     @Test
+    fun `puts the pill where the user wants it`() {
+        val screen = homeScreen(away)
+        val free = screen.width - screen.dp(40f)
+
+        // From one to the other and back: the launcher keeps the previous one.
+        mapOf(PillPosition.LEFT to 0, PillPosition.RIGHT to free, PillPosition.CENTER to free / 2)
+            .forEach { (position, left) ->
+                screen.show(away, position)
+                screen.settle()
+
+                assertWithMessage("$position").that(screen.panel.left).isEqualTo(left)
+                assertThat(screen.panel.top).isEqualTo((screen.root.height - screen.panel.height) / 2)
+            }
+    }
+
+    @Test
+    fun `unfolds from the side of the pill, and folds back to it`() {
+        listOf(PillPosition.LEFT, PillPosition.RIGHT).forEach { position ->
+            val screen = homeScreen(away)
+            val side = { if (position == PillPosition.LEFT) screen.panel.left else screen.width - screen.panel.right }
+            screen.show(away, position)
+            screen.settle()
+
+            listOf(low, away).forEach { state ->
+                screen.show(state, position)
+                val moves = screen.during(700) { screen.panel.width to side() }
+
+                assertThat(moves.map { it.first }.largestStep()).isLessThan(screen.width / 8)
+                assertWithMessage("$position").that(moves.map { it.second }.distinct()).containsExactly(0)
+            }
+        }
+    }
+
+    @Test
     fun `is already a pill before the app draws it`() {
         val screen = HomeScreen(widget.names)
         screen.show(R.layout.widget)
@@ -74,7 +108,6 @@ class NoiseWidgetTest {
         val screen = homeScreen(low)
 
         assertThat(screen.panel.width).isEqualTo(screen.width)
-        assertThat(screen.view(R.id.pill).alpha).isEqualTo(0f)
         val buttons = HomeScreen.LEVELS.map(screen::view)
         val padding = 2 * screen.dp(6f)
         assertThat(buttons.sumOf { it.width }).isEqualTo(screen.width - padding)
@@ -83,10 +116,10 @@ class NoiseWidgetTest {
 
     @Test
     fun `highlights the current level, or the one being applied`() {
-        assertThat(homeScreen(connected()).marks()).containsExactly("icon", "icon", "icon").inOrder()
-        assertThat(homeScreen(low).marks()).containsExactly("icon", "selected icon", "icon").inOrder()
+        assertThat(homeScreen(connected()).marks()).containsExactly("", "", "").inOrder()
+        assertThat(homeScreen(low).marks()).containsExactly("", "selected white", "").inOrder()
         assertThat(homeScreen(connected(level = NoiseLevel.LOW, pending = NoiseLevel.OFF)).marks())
-            .containsExactly("icon", "icon", "selected wheel").inOrder()
+            .containsExactly("", "", "selected white breathing").inOrder()
     }
 
     @Test
@@ -195,6 +228,45 @@ class NoiseWidgetTest {
         assertThat(screen.opacitiesDuring(500).count { it in HALF_VISIBLE }).isAtLeast(2)
     }
 
+    /** The piece of the headphones becomes the icon of the level: both must end at the same place. */
+    @Test
+    fun `slides each piece of the headphones to its button`() {
+        widget.sizes.forEach { size ->
+            val screen = homeScreen(away, size)
+            screen.show(low)
+            val path =
+                screen.during(500) { screen.centerOf(R.id.glyph_off).first - screen.centerOf(R.id.glyph_high).first }
+
+            assertThat(path).isInOrder()
+            assertThat(path.distinct().size).isAtLeast(8)
+            mapOf(
+                R.id.glyph_high to R.id.level_high_icon,
+                R.id.glyph_low to R.id.level_low_icon,
+                R.id.glyph_off to R.id.level_off_icon
+            ).forEach { (glyph, icon) ->
+                val (x, y) = screen.centerOf(glyph)
+                val (expectedX, expectedY) = screen.centerOf(icon)
+                assertWithMessage("$size").that(abs(x - expectedX)).isAtMost(1)
+                assertWithMessage("$size").that(abs(y - expectedY)).isAtMost(1)
+            }
+        }
+    }
+
+    @Test
+    fun `breathes while a level is being applied, then rests`() {
+        val screen = homeScreen(low)
+        val sizeOfIcon = { screen.view(R.id.level_off_icon).scaleX }
+
+        screen.show(connected(level = NoiseLevel.LOW, pending = NoiseLevel.OFF))
+        val scales = screen.during(2_000) { sizeOfIcon() }
+        assertThat(scales.min()).isLessThan(0.85f)
+        assertThat(scales.zipWithNext { a, b -> abs(b - a) }.max()).isLessThan(0.05f)
+
+        screen.show(connected(level = NoiseLevel.OFF))
+        screen.settle()
+        assertThat(sizeOfIcon()).isEqualTo(1f)
+    }
+
     @Test
     fun `folds from where it is when the headphones leave at once`() {
         val screen = homeScreen(away)
@@ -209,7 +281,7 @@ class NoiseWidgetTest {
         assertThat(widths.max()).isLessThan(screen.width)
         assertThat(widths.largestStep()).isLessThan(screen.width / 8)
         assertThat(widths.last()).isEqualTo(screen.dp(40f))
-        assertThat(screen.view(R.id.pill).alpha).isEqualTo(1f)
+        assertThat(screen.view(R.id.glyphs).width).isEqualTo(screen.dp(40f))
     }
 
     @Test
@@ -259,6 +331,11 @@ class NoiseWidgetTest {
         settle()
     }
 
+    private fun HomeScreen.centerOf(id: Int): Pair<Int, Int> {
+        val corner = IntArray(2).also(view(id)::getLocationInWindow)
+        return corner[0] + view(id).width / 2 to corner[1] + view(id).height / 2
+    }
+
     private fun HomeScreen.widthsDuring(milliseconds: Long) = during(milliseconds) { panel.width }
 
     private fun HomeScreen.opacitiesDuring(milliseconds: Long) = during(milliseconds) { view(R.id.content).alpha }
@@ -275,14 +352,14 @@ class NoiseWidgetTest {
 
     /** What tells the buttons apart, from left to right. */
     private fun HomeScreen.marks() = listOf(
-        Triple(R.id.level_high_chip, R.id.level_high_icon, R.id.level_high_progress),
-        Triple(R.id.level_low_chip, R.id.level_low_icon, R.id.level_low_progress),
-        Triple(R.id.level_off_chip, R.id.level_off_icon, R.id.level_off_progress)
-    ).map { (chip, icon, wheel) ->
+        R.id.level_high_chip to R.id.level_high_icon,
+        R.id.level_low_chip to R.id.level_low_icon,
+        R.id.level_off_chip to R.id.level_off_icon
+    ).map { (chip, icon) ->
         listOfNotNull(
             "selected".takeIf { view(chip).isEnabled },
-            "icon".takeIf { view(icon).isShown },
-            "wheel".takeIf { view(wheel).isShown }
+            "white".takeIf { view(icon).isShown },
+            "breathing".takeIf { !view(icon).isEnabled }
         ).joinToString(" ")
     }
 
@@ -295,16 +372,17 @@ class NoiseWidgetTest {
     private fun HomeScreen.texts() =
         root.tree().filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toList()
 
-    /** Everything that a drawing can change. What is hidden does not matter. */
+    /** Everything that a drawing can change, but how far an icon is in its breath. What is hidden does not matter. */
     private fun HomeScreen.describe() = root.tree().filter { it.isShown }.map { view ->
         val text = (view as? TextView)?.text
-        "${view.id} ${view.isEnabled} ${view.alpha} ${view.width}x${view.height} ${view.contentDescription} $text"
+        "${view.id} ${view.isEnabled} ${view.alpha.takeUnless { view.id in BREATHING }} ${view.width}x${view.height} ${view.contentDescription} $text"
     }.toList()
 
     private fun View.tree(): Sequence<View> =
         sequenceOf(this) + ((this as? ViewGroup)?.children?.flatMap { it.tree() } ?: emptySequence())
 
     private companion object {
+        val BREATHING = listOf(R.id.level_high_icon, R.id.level_low_icon, R.id.level_off_icon)
         val HALF_VISIBLE = 0.01f..0.99f
     }
 }

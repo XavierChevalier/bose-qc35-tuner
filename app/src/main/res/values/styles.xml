@@ -15,27 +15,29 @@
         <item name="android:orientation">vertical</item>
     </style>
 
+    <!-- Only visible when its level is selected: otherwise, the glyph underneath shows the same shape. Breathes when it
+         is disabled, while its level is being applied. -->
     <style name="Widget.Tuner.Level.Icon" parent="">
         <item name="android:layout_width">24dp</item>
         <item name="android:layout_height">24dp</item>
-        <item name="android:duplicateParentState">true</item>
-        <item name="android:tint">@color/widget_level</item>
+        <item name="android:stateListAnimator">@animator/widget_pulse</item>
+        <item name="android:tint">@color/widget_on_primary</item>
     </style>
 
-    <style name="Widget.Tuner.Level.Progress" parent="android:Widget.Material.ProgressBar.Small">
-        <item name="android:layout_width">24dp</item>
-        <item name="android:layout_height">24dp</item>
-        <item name="android:indeterminateTint">@color/widget_on_primary</item>
-        <item name="android:padding">2dp</item>
-        <item name="android:visibility">gone</item>
+    <!-- A line of the drawing that turns from headphones into levels. -->
+    <style name="Widget.Tuner.Glyph" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
     </style>
 
     <style name="Widget.Tuner.Level.Name" parent="">
         <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_height">@dimen/widget_name_height</item>
         <item name="android:duplicateParentState">true</item>
         <item name="android:ellipsize">end</item>
         <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
         <item name="android:maxLines">1</item>
         <item name="android:textColor">@color/widget_level</item>
         <item name="android:textSize">11sp</item>
@@ -44,12 +46,13 @@
     <!-- The line above the buttons. -->
     <style name="Widget.Tuner.Status" parent="">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_height">@dimen/widget_status_height</item>
         <item name="android:ellipsize">end</item>
         <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:includeFontPadding">false</item>
         <item name="android:maxLines">1</item>
         <item name="android:paddingHorizontal">6dp</item>
-        <item name="android:paddingVertical">2dp</item>
         <item name="android:textColor">@color/widget_on_surface_variant</item>
         <item name="android:textSize">12sp</item>
         <item name="android:visibility">gone</item>

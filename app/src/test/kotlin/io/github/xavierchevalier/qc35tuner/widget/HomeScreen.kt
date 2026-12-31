@@ -52,8 +52,8 @@ class HomeScreen(private val size: SizeFCompat) {
         advance(100)
     }
 
-    fun show(state: NoiseState) {
-        val widget = NoiseWidget(activity)
+    fun show(state: NoiseState, pillPosition: PillPosition = PillPosition.CENTER) {
+        val widget = NoiseWidget(activity, pillPosition)
         host.receive(widget.draw(state, widget.sizes.last { it.width <= size.width && it.height <= size.height }))
         // While a frame is due, Android keeps the result of background work for after it.
         advance(FRAME)

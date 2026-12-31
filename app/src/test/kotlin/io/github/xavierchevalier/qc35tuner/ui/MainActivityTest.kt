@@ -1,20 +1,28 @@
 package io.github.xavierchevalier.qc35tuner.ui
 
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import io.github.xavierchevalier.qc35tuner.TestApp
 import io.github.xavierchevalier.qc35tuner.container
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.widget.NoiseWidgetReceiver
+import io.github.xavierchevalier.qc35tuner.widget.PillPosition
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 /** The other tests replace the activity: this one checks that the real one links the screen to the headphones. */
 @RunWith(AndroidJUnit4::class)
@@ -39,6 +47,24 @@ class MainActivityTest {
 
         compose.onNode(isSelected() and hasText("Off")).assertExists()
         assertThat((compose.activity.application as TestApp).link.applied).containsExactly(NoiseLevel.OFF)
+    }
+
+    @Test
+    fun `places the folded widget, once there is one`() {
+        compose.onNodeWithText("Left").assertDoesNotExist()
+        val app = compose.activity.application as TestApp
+        val receiver = ComponentName(app, NoiseWidgetReceiver::class.java)
+        shadowOf(AppWidgetManager.getInstance(app))
+            .addBoundWidget(1, AppWidgetProviderInfo().apply { provider = receiver })
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        advance()
+
+        compose.onNodeWithText("Left").performScrollTo().performClick()
+        advance()
+
+        compose.onNode(isSelected() and hasText("Left")).assertExists()
+        assertThat(app.widgetSettings.pillPosition.value).isEqualTo(PillPosition.LEFT)
     }
 
     @Test

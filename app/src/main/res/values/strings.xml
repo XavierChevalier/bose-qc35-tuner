@@ -45,5 +45,9 @@
 
     <string name="not_connected">Headphones not connected, open the app</string>
     <string name="add_widget">Add the widget</string>
+    <string name="pill_position">Position of the folded widget</string>
+    <string name="pill_left">Left</string>
+    <string name="pill_center">Center</string>
+    <string name="pill_right">Right</string>
     <string name="widget_description">Change the noise cancelling of your QC35 from the home screen</string>
 </resources>

@@ -18,6 +18,7 @@ import io.github.xavierchevalier.qc35tuner.headphones.Headphones
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.widget.PillPosition
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -145,6 +146,25 @@ class NoiseScreenTest {
     }
 
     @Test
+    fun `lets the user place the folded widget`() {
+        val positions = mutableListOf<PillPosition>()
+        show(controlling(NoiseState()), NoiseScreenActions(onMovePill = positions::add), PillPosition.CENTER)
+        level("Center").assertIsSelected()
+
+        level("Left").performScrollTo().performClick()
+        level("Right").performClick()
+
+        assertThat(positions).containsExactly(PillPosition.LEFT, PillPosition.RIGHT).inOrder()
+    }
+
+    @Test
+    fun `does not speak of the folded widget when there is none`() {
+        show(controlling(NoiseState()))
+
+        compose.onNodeWithText("Position of the folded widget").assertDoesNotExist()
+    }
+
+    @Test
     fun `asks for the permission`() {
         var requests = 0
         show(ScreenState.PermissionNeeded, NoiseScreenActions(onAllow = { requests++ }))
@@ -187,8 +207,12 @@ class NoiseScreenTest {
         assertThat(openings).isEqualTo(1)
     }
 
-    private fun show(state: ScreenState, actions: NoiseScreenActions = NoiseScreenActions()) {
-        compose.setContent { TunerTheme { NoiseScreen(state, actions) } }
+    private fun show(
+        state: ScreenState,
+        actions: NoiseScreenActions = NoiseScreenActions(),
+        pillPosition: PillPosition? = null
+    ) {
+        compose.setContent { TunerTheme { NoiseScreen(state, actions, pillPosition = pillPosition) } }
         compose.mainClock.advanceTimeByFrame()
     }
 
