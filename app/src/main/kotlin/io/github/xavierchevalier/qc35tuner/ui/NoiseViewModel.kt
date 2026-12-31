@@ -12,6 +12,8 @@ import io.github.xavierchevalier.qc35tuner.headphones.NoiseController
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.update.UpdateState
+import io.github.xavierchevalier.qc35tuner.update.Updater
 import io.github.xavierchevalier.qc35tuner.widget.PillPosition
 import io.github.xavierchevalier.qc35tuner.widget.WidgetSettings
 import kotlinx.coroutines.NonCancellable
@@ -41,7 +43,8 @@ class NoiseViewModel(
     private val directory: HeadphonesDirectory,
     private val selector: HeadphonesSelector,
     private val controller: NoiseController,
-    private val widgetSettings: WidgetSettings
+    private val widgetSettings: WidgetSettings,
+    private val updater: Updater
 ) : ViewModel() {
 
     /** What stands between the user and the controls, checked each time the app comes to the front. */
@@ -64,8 +67,11 @@ class NoiseViewModel(
     val pillPosition: StateFlow<PillPosition?> = widgetSettings.pillPosition
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
+    val update: StateFlow<UpdateState> = updater.state
+
     /** Permissions, Bluetooth, pairings and the level can all change while the app is in the background. */
     fun onResume() {
+        viewModelScope.launch { updater.check() }
         val current = setup.value
         if (current is Setup.Choosing && current.canCancel) chooseAgain() else returnToControls()
     }
@@ -83,6 +89,8 @@ class NoiseViewModel(
         widgetSettings.movePill(position)
         controller.redraw()
     }
+
+    fun update() = launchToTheEnd { updater.update() }
 
     fun chooseAgain() {
         setup.value = directory.blocker()?.let(Setup::Blocked)
@@ -125,7 +133,13 @@ class NoiseViewModel(
 
         fun factory(container: AppContainer) = viewModelFactory {
             initializer {
-                NoiseViewModel(container.directory, container.selector, container.controller, container.widgetSettings)
+                NoiseViewModel(
+                    container.directory,
+                    container.selector,
+                    container.controller,
+                    container.widgetSettings,
+                    container.updater
+                )
             }
         }
     }

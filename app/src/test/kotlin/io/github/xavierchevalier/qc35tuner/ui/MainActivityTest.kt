@@ -16,6 +16,8 @@ import com.google.common.truth.Truth.assertThat
 import io.github.xavierchevalier.qc35tuner.TestApp
 import io.github.xavierchevalier.qc35tuner.container
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.update.Release
+import io.github.xavierchevalier.qc35tuner.update.Version
 import io.github.xavierchevalier.qc35tuner.widget.NoiseWidgetReceiver
 import io.github.xavierchevalier.qc35tuner.widget.PillPosition
 import org.junit.Before
@@ -65,6 +67,22 @@ class MainActivityTest {
 
         compose.onNode(isSelected() and hasText("Left")).assertExists()
         assertThat(app.widgetSettings.pillPosition.value).isEqualTo(PillPosition.LEFT)
+    }
+
+    @Test
+    fun `installs the new version of the app`() {
+        val app = compose.activity.application as TestApp
+        app.releases.latest = Release(Version(1, 1, 0), "url", 1)
+        app.now += 24 * 60 * 60 * 1000L
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        advance()
+
+        compose.onNodeWithText("Update to 1.1.0").performScrollTo().performClick()
+        advance()
+
+        assertThat(app.installed).containsExactly("1.1.0")
+        compose.onNodeWithText("Install 1.1.0").assertExists()
     }
 
     @Test

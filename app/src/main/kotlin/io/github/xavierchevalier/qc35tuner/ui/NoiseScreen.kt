@@ -43,6 +43,7 @@ import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.label
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.update.UpdateState
 import io.github.xavierchevalier.qc35tuner.widget.PillPosition
 
 /** Everything the user can do on the screen. */
@@ -58,7 +59,8 @@ data class NoiseScreenActions(
     val onOpenBluetoothSettings: () -> Unit = {},
     /** Null when the widget is already there, or when the launcher cannot add it. */
     val onAddWidget: (() -> Unit)? = null,
-    val onMovePill: (PillPosition) -> Unit = {}
+    val onMovePill: (PillPosition) -> Unit = {},
+    val onUpdate: () -> Unit = {}
 )
 
 /** @param pillPosition where the folded widget is, or null when there is no widget. */
@@ -67,7 +69,8 @@ fun NoiseScreen(
     state: ScreenState,
     actions: NoiseScreenActions,
     modifier: Modifier = Modifier,
-    pillPosition: PillPosition? = null
+    pillPosition: PillPosition? = null,
+    update: UpdateState = UpdateState.None
 ) {
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         when (state) {
@@ -103,7 +106,7 @@ fun NoiseScreen(
                 HeadphonesPicker(state.candidates, actions.onChoose, actions.onOpenBluetoothSettings)
             }
 
-            is ScreenState.Controlling -> Controls(state.headphones, state.noise, pillPosition, actions)
+            is ScreenState.Controlling -> Controls(state.headphones, state.noise, pillPosition, update, actions)
         }
     }
 }
@@ -113,6 +116,7 @@ private fun Controls(
     headphones: Headphones,
     noise: NoiseState,
     pillPosition: PillPosition?,
+    update: UpdateState,
     actions: NoiseScreenActions
 ) {
     ScrollableScreen { isShort ->
@@ -125,13 +129,13 @@ private fun Controls(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Feedback(noise, actions.onRetry, waveHeight = 72.dp, Modifier.weight(1f))
-                Commands(noise, pillPosition, actions, Modifier.weight(1f))
+                Commands(noise, pillPosition, update, actions, Modifier.weight(1f))
             }
             Spacer(Modifier.weight(1f))
         } else {
             Feedback(noise, actions.onRetry, waveHeight = 180.dp, Modifier.widthIn(max = CONTENT_WIDTH))
             Spacer(Modifier.weight(1f))
-            Commands(noise, pillPosition, actions, Modifier.widthIn(max = CONTENT_WIDTH).padding(top = 16.dp))
+            Commands(noise, pillPosition, update, actions, Modifier.widthIn(max = CONTENT_WIDTH).padding(top = 16.dp))
         }
     }
 }
@@ -168,6 +172,7 @@ private fun Feedback(noise: NoiseState, onRetry: () -> Unit, waveHeight: Dp, mod
 private fun Commands(
     noise: NoiseState,
     pillPosition: PillPosition?,
+    update: UpdateState,
     actions: NoiseScreenActions,
     modifier: Modifier = Modifier
 ) {
@@ -177,6 +182,7 @@ private fun Commands(
             TextButton(onAddWidget, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.add_widget)) }
         }
         pillPosition?.let { PillPositionSelector(it, actions.onMovePill, Modifier.padding(top = 24.dp)) }
+        UpdateButton(update, actions.onUpdate, Modifier.padding(top = 8.dp))
     }
 }
 

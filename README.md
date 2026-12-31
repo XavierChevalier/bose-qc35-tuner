@@ -16,6 +16,8 @@ Sans casque connecté, le widget se réduit à une petite pastille. Quand le cas
 
 ## Utiliser l'application
 
+[**Télécharger la dernière version**](https://github.com/XavierChevalier/bose-qc35-tuner/releases/latest/download/qc35-tuner.apk) (disponible dès la première version publiée). Android demande d'autoriser l'installation depuis votre navigateur.
+
 Il faut un téléphone sous Android 8.0 ou plus récent, et un QC35 ou QC35 II déjà associé dans les réglages Bluetooth.
 
 1. Ouvrez l'application et autorisez l'accès aux appareils à proximité (demandé à partir d'Android 12).
@@ -25,6 +27,10 @@ Il faut un téléphone sous Android 8.0 ou plus récent, et un QC35 ou QC35 II d
 Tant que le casque n'est pas connecté, toucher la pastille ouvre l'application.
 
 Une fois le widget en place, l'application propose de ranger la pastille à gauche, au centre ou à droite de ses cases. Le widget se déploie alors depuis ce côté. Le réglage vaut pour tous les exemplaires du widget.
+
+Quand une nouvelle version sort, un bouton « Mettre à jour » apparaît dans l'application. Elle la télécharge, puis Android vous demande de confirmer l'installation. La première fois, il demande aussi d'autoriser QC35 Tuner à installer des applications.
+
+Si vous aviez installé une version de test (`app-debug.apk`), désinstallez-la d'abord : elle est signée avec une autre clé.
 
 Si le casque est injoignable, vérifiez qu'il est allumé et fermez l'application Bose : il n'accepte qu'une connexion de contrôle à la fois. Un QC35 de première génération doit avoir un logiciel en version 1.3.2 ou plus récente.
 
@@ -46,6 +52,23 @@ Il faut un JDK 21 et le SDK Android 37.2. Android Studio installe les deux.
 
 Les tests s'exécutent sans téléphone ni casque. L'intégration continue lance les mêmes vérifications sur chaque pull request, et construit la version optimisée.
 
+## Publier une version
+
+Tout est automatique. À chaque fusion dans `main`, une fois la vérification réussie, le workflow `Release` :
+
+1. calcule la version suivante à partir des titres des pull requests, avec [release-please](https://github.com/googleapis/release-please) ;
+2. ouvre et fusionne lui-même la pull request `chore: release X.Y.Z`, qui met à jour la version et `CHANGELOG.md` ;
+3. crée le tag et la release GitHub, puis y attache l'application signée.
+
+Les pull requests se fusionnent avec « Squash and merge ». Leur titre suit [Conventional Commits](https://www.conventionalcommits.org/fr/) : `fix: …` publie un correctif, `feat: …` une version mineure, `feat!: …` une version incompatible. `docs`, `ci`, `chore`, `refactor` et `test` ne publient rien à eux seuls.
+
+À faire une seule fois :
+
+- lancer `scripts/create-signing-key.sh` sur un ordinateur avec un JDK et `gh`. Il crée la clé de signature et la confie à GitHub Actions. **Gardez une copie de son dossier** : sans cette clé, il faudrait désinstaller l'application pour installer la version suivante ;
+- dans Settings › Actions › General, cocher « Allow GitHub Actions to create and approve pull requests ».
+
+Sans la clé, le workflow s'arrête en erreur avant de publier quoi que ce soit.
+
 ## Organisation du code
 
 | Emplacement | Rôle |
@@ -55,6 +78,7 @@ Les tests s'exécutent sans téléphone ni casque. L'intégration continue lance
 | `:app` `bluetooth` | Connexion au casque et liste des casques associés |
 | `:app` `storage` | Casque choisi, dernier niveau connu et position de la pastille |
 | `:app` `ui` | Écran en Jetpack Compose |
+| `:app` `update` | Recherche, téléchargement et installation des nouvelles versions |
 | `:app` `widget` | Widget, et suivi de la connexion du casque |
 
 `AppContainer` assemble le tout. `NoiseController` est le seul point de passage vers le casque, commun à l'écran et au widget : un seul échange a lieu à la fois, et le dernier niveau demandé l'emporte.
@@ -67,7 +91,9 @@ Pour aller plus loin :
 
 ## Sécurité et vie privée
 
-- Une seule autorisation est demandée à l'utilisateur : parler aux appareils Bluetooth déjà associés. L'application n'a accès ni à Internet, ni à la position, ni à la recherche d'appareils. Un test échoue si une autorisation s'ajoute.
+- Deux autorisations sont demandées : parler aux appareils Bluetooth déjà associés et, seulement si vous acceptez une mise à jour, installer des applications. L'application n'a accès ni à la position, ni à la recherche d'appareils. Un test échoue si une autorisation s'ajoute.
+- Internet ne sert qu'aux mises à jour. À l'ouverture, et au plus une fois toutes les six heures tant qu'elle reste en mémoire, l'application demande à GitHub le numéro de la dernière version. Elle n'envoie rien sur vous, votre téléphone ou votre casque ; GitHub voit seulement votre adresse IP. Rien n'est téléchargé ni installé sans votre accord.
+- Android n'installe une mise à jour que si elle est signée avec la même clé que l'application en place.
 - L'adresse du casque reste sur le téléphone, hors des sauvegardes, et n'est jamais écrite dans les journaux.
 - Seuls des paquets de lecture et de réglage du niveau sont envoyés au casque.
 - La distribution Gradle est vérifiée par somme de contrôle, et les actions de l'intégration continue sont figées par identifiant de commit.

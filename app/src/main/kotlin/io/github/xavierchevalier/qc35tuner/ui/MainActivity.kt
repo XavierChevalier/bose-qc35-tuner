@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private fun App() {
         val state by viewModel.state.collectAsStateWithLifecycle()
         val pillPosition by viewModel.pillPosition.collectAsStateWithLifecycle()
+        val update by viewModel.update.collectAsStateWithLifecycle()
         var canAddWidget by remember { mutableStateOf(false) }
         var hasWidget by remember { mutableStateOf(false) }
 
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
 
         NoiseScreen(
             state = state,
+            update = update,
             pillPosition = pillPosition.takeIf { hasWidget },
             actions = NoiseScreenActions(
                 onSelect = viewModel::select,
@@ -104,7 +106,8 @@ class MainActivity : ComponentActivity() {
                     widgets?.requestPinAppWidget(widget, null, null)
                     Unit
                 }.takeIf { canAddWidget },
-                onMovePill = viewModel::movePill
+                onMovePill = viewModel::movePill,
+                onUpdate = viewModel::update
             )
         )
     }

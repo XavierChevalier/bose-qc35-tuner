@@ -10,6 +10,8 @@ import io.github.xavierchevalier.qc35tuner.SPEAKER
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.headphones.Problem
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
+import io.github.xavierchevalier.qc35tuner.update.UpdateState
+import io.github.xavierchevalier.qc35tuner.update.Version
 import io.github.xavierchevalier.qc35tuner.widget.PillPosition
 import org.junit.Rule
 import org.junit.Test
@@ -34,6 +36,14 @@ class ScreenshotTest {
         "widget-position",
         controlling(NoiseState(level = NoiseLevel.HIGH)),
         pillPosition = PillPosition.RIGHT
+    )
+
+    @Test
+    fun update() = capture(
+        "update",
+        controlling(NoiseState(level = NoiseLevel.HIGH)),
+        pillPosition = PillPosition.CENTER,
+        update = UpdateState.Available(Version(1, 1, 0))
     )
 
     @Test
@@ -71,12 +81,15 @@ class ScreenshotTest {
         state: ScreenState,
         dark: Boolean = false,
         hasWidgetButton: Boolean = false,
-        pillPosition: PillPosition? = null
+        pillPosition: PillPosition? = null,
+        update: UpdateState = UpdateState.None
     ) {
         compose.mainClock.autoAdvance = false
         val actions = NoiseScreenActions(onAddWidget = {}.takeIf { hasWidgetButton })
         compose.setContent {
-            TunerTheme(dark = dark, dynamic = false) { NoiseScreen(state, actions, pillPosition = pillPosition) }
+            TunerTheme(dark = dark, dynamic = false) {
+                NoiseScreen(state, actions, pillPosition = pillPosition, update = update)
+            }
         }
         compose.mainClock.advanceTimeBy(5_000)
         // Roborazzi draws nothing unless it records.

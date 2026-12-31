@@ -25,6 +25,9 @@ class ManifestTest {
     fun `asks for nothing more than it needs`() {
         assertThat(manifest.requestedPermissions?.toList()).containsExactly(
             "android.permission.BLUETOOTH_CONNECT",
+            // To update itself from GitHub.
+            "android.permission.INTERNET",
+            "android.permission.REQUEST_INSTALL_PACKAGES",
             // Merged by WorkManager, granted without asking.
             "android.permission.WAKE_LOCK",
             "android.permission.ACCESS_NETWORK_STATE",
