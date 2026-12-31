@@ -50,7 +50,7 @@ class UpdaterTest {
     }
 
     @Test
-    fun `asks GitHub at most every six hours`() = runTest {
+    fun `asks the server at most every six hours`() = runTest {
         releases.latest = null
         updater.check()
         now += 6 * 60 * 60 * 1000L - 1

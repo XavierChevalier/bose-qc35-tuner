@@ -1,4 +1,4 @@
-# CI and releases, on the self-hosted Gitea. GitHub only holds a public copy, where phones find the new versions.
+# CI and releases, on the self-hosted Gitea.
 #
 # The runner runs jobs directly in its container: unprivileged user, no Docker, 8 GB shared by two jobs, their checkouts
 # included. So everything is one job, whose steps run in a row, and scripts/toolchain.sh brings the JDK and the Android SDK.
@@ -72,7 +72,7 @@ jobs:
           GITEA_API: ${{ github.api_url }}
           GITEA_REPOSITORY: ${{ github.repository }}
           GITEA_TOKEN: ${{ github.token }}
-          MIRROR_TOKEN: ${{ secrets.MIRROR_TOKEN }}
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          UPDATES_URL: ${{ vars.UPDATES_URL }}
         run: scripts/release.sh

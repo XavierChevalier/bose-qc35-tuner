@@ -22,7 +22,7 @@ import io.github.xavierchevalier.qc35tuner.headphones.NoiseController
 import io.github.xavierchevalier.qc35tuner.headphones.NoiseState
 import io.github.xavierchevalier.qc35tuner.storage.DataStoreHeadphonesMemory
 import io.github.xavierchevalier.qc35tuner.storage.DataStoreWidgetSettings
-import io.github.xavierchevalier.qc35tuner.update.GitHubReleases
+import io.github.xavierchevalier.qc35tuner.update.ReleaseServer
 import io.github.xavierchevalier.qc35tuner.update.SystemApkInstaller
 import io.github.xavierchevalier.qc35tuner.update.Updater
 import io.github.xavierchevalier.qc35tuner.update.Version
@@ -58,7 +58,7 @@ class AppContainer(
                 widgetSettings = widgetSettings,
                 updater = Updater(
                     installed = context.updatableVersion(),
-                    releases = GitHubReleases(Dispatchers.IO),
+                    releases = ReleaseServer(BuildConfig.UPDATES_URL, Dispatchers.IO),
                     installer = SystemApkInstaller(context),
                     apk = SystemApkInstaller.apkFile(context),
                     elapsedMillis = SystemClock::elapsedRealtime
@@ -71,9 +71,13 @@ class AppContainer(
             )
         }
 
-        /** Null in debug builds: they are signed with another key, so Android would refuse to update them. */
+        /**
+         * Null in the builds that cannot be updated: the debug ones, signed with a key that Android would refuse, and
+         * those made without the address of a server.
+         */
         private fun Context.updatableVersion(): Version? {
             if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) return null
+            if (BuildConfig.UPDATES_URL.isEmpty()) return null
             return packageManager.getPackageInfo(packageName, 0).versionName?.let(Version::parse)
         }
 
