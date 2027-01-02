@@ -4,9 +4,9 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
-val appVersion = "0.1.0" // x-release-please-version
-
-/** Only there when a release is built: see release.yml. */
+/** All are only there when a release is built: see scripts/release.sh. */
+val appVersion = providers.environmentVariable("APP_VERSION").getOrElse("0.0.1")
+val updatesUrl = providers.environmentVariable("UPDATES_URL").getOrElse("")
 val signingKeystore = providers.environmentVariable("SIGNING_KEYSTORE")
 
 android {
@@ -24,6 +24,7 @@ android {
         versionCode = appVersion.split('.').map(String::toInt).let { (major, minor, patch) ->
             major * 1_000_000 + minor * 1_000 + patch
         }
+        buildConfigField("String", "UPDATES_URL", "\"$updatesUrl\"")
     }
 
     signingConfigs {
@@ -52,6 +53,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 

@@ -16,7 +16,7 @@ Sans casque connecté, le widget se réduit à une petite pastille. Quand le cas
 
 ## Utiliser l'application
 
-[**Télécharger la dernière version**](https://github.com/XavierChevalier/bose-qc35-tuner/releases/latest/download/qc35-tuner.apk) (disponible dès la première version publiée). Android demande d'autoriser l'installation depuis votre navigateur.
+Téléchargez `qc35-tuner.apk` depuis la dernière release du dépôt Gitea, en vous y connectant depuis le téléphone. Android demande d'autoriser l'installation depuis votre navigateur.
 
 Il faut un téléphone sous Android 8.0 ou plus récent, et un QC35 ou QC35 II déjà associé dans les réglages Bluetooth.
 
@@ -28,7 +28,7 @@ Tant que le casque n'est pas connecté, toucher la pastille ouvre l'application.
 
 Une fois le widget en place, l'application propose de ranger la pastille à gauche, au centre ou à droite de ses cases. Le widget se déploie alors depuis ce côté. Le réglage vaut pour tous les exemplaires du widget.
 
-Quand une nouvelle version sort, un bouton « Mettre à jour » apparaît dans l'application. Elle la télécharge, puis Android vous demande de confirmer l'installation. La première fois, il demande aussi d'autoriser QC35 Tuner à installer des applications.
+Quand une nouvelle version sort, un bouton « Mettre à jour » apparaît dans l'application. Elle la télécharge, puis Android vous demande de confirmer l'installation. La première fois, il demande aussi d'autoriser QC35 Tuner à installer des applications. Le téléphone doit pouvoir joindre le serveur des mises à jour, donc être connecté à Tailscale.
 
 Si vous aviez installé une version de test (`app-debug.apk`), désinstallez-la d'abord : elle est signée avec une autre clé.
 
@@ -47,27 +47,32 @@ Il faut un JDK 21 et le SDK Android 37.2. Android Studio installe les deux.
 
 ```sh
 ./gradlew ktlintCheck :protocol:test :app:testDebugUnitTest :app:lintDebug
+bashx test scripts # avec https://github.com/XavierChevalier/bashx
 ./gradlew :app:testDebugUnitTest -Pscreenshots # redessine docs/screenshots
 ```
 
-Les tests s'exécutent sans téléphone ni casque. L'intégration continue lance les mêmes vérifications sur chaque pull request, et construit la version optimisée.
+Les tests s'exécutent sans téléphone ni casque. L'intégration continue (`.gitea/workflows/ci.yml`) lance les mêmes vérifications sur chaque pull request, et construit la version optimisée.
 
 ## Publier une version
 
-Tout est automatique. À chaque fusion dans `main`, une fois la vérification réussie, le workflow `Release` :
+Tout est automatique, sur la forge Gitea. À chaque fusion dans `main`, une fois les vérifications réussies, `scripts/release.sh` :
 
-1. calcule la version suivante à partir des titres des pull requests, avec [release-please](https://github.com/googleapis/release-please) ;
-2. ouvre et fusionne lui-même la pull request `chore: release X.Y.Z`, qui met à jour la version et `CHANGELOG.md` ;
-3. crée le tag et la release GitHub, puis y attache l'application signée.
+1. calcule la version suivante à partir des commits (`scripts/next-version.sh`), et s'arrête là si aucun ne mérite une version ;
+2. construit et signe l'application, puis l'attache à une release Gitea.
 
-Les pull requests se fusionnent avec « Squash and merge ». Leur titre suit [Conventional Commits](https://www.conventionalcommits.org/fr/) : `fix: …` publie un correctif, `feat: …` une version mineure, `feat!: …` une version incompatible. `docs`, `ci`, `chore`, `refactor` et `test` ne publient rien à eux seuls.
+Les titres des commits et des pull requests suivent [Conventional Commits](https://www.conventionalcommits.org/fr/) : `fix: …` publie un correctif, `feat: …` une version mineure, `feat!: …` une version incompatible. `docs`, `ci`, `chore`, `refactor` et `test` ne publient rien à eux seuls. Une publication interrompue reprend quand on relance le workflow.
 
-À faire une seule fois :
+Le workflow a besoin de trois valeurs dans les réglages Actions du dépôt :
 
-- lancer `scripts/create-signing-key.sh` sur un ordinateur avec un JDK et `gh`. Il crée la clé de signature et la confie à GitHub Actions. **Gardez une copie de son dossier** : sans cette clé, il faudrait désinstaller l'application pour installer la version suivante ;
-- dans Settings › Actions › General, cocher « Allow GitHub Actions to create and approve pull requests ».
+| Nom | Contenu |
+| --- | --- |
+| `SIGNING_KEYSTORE_BASE64` (secret) | La clé de signature (PKCS12, alias `release`), en base64. **À sauvegarder** : sans elle, il faudrait désinstaller l'application pour installer la version suivante |
+| `SIGNING_PASSWORD` (secret) | Le mot de passe de la clé |
+| `UPDATES_URL` (variable) | L'adresse où l'application cherche ses mises à jour |
 
-Sans la clé, le workflow s'arrête en erreur avant de publier quoi que ce soit.
+La forge demande de se connecter, ce que l'application ne peut pas faire. `UPDATES_URL` est donc un petit serveur placé devant elle, qui ne donne que la dernière release (`/latest`) et son application (`/download/vX.Y.Z/qc35-tuner.apk`).
+
+S'il en manque une, le workflow s'arrête en erreur avant de publier quoi que ce soit.
 
 ## Organisation du code
 
@@ -92,7 +97,7 @@ Pour aller plus loin :
 ## Sécurité et vie privée
 
 - Deux autorisations sont demandées : parler aux appareils Bluetooth déjà associés et, seulement si vous acceptez une mise à jour, installer des applications. L'application n'a accès ni à la position, ni à la recherche d'appareils. Un test échoue si une autorisation s'ajoute.
-- Internet ne sert qu'aux mises à jour. À l'ouverture, et au plus une fois toutes les six heures tant qu'elle reste en mémoire, l'application demande à GitHub le numéro de la dernière version. Elle n'envoie rien sur vous, votre téléphone ou votre casque ; GitHub voit seulement votre adresse IP. Rien n'est téléchargé ni installé sans votre accord.
+- Internet ne sert qu'aux mises à jour. À l'ouverture, et au plus une fois toutes les six heures tant qu'elle reste en mémoire, l'application demande au serveur des mises à jour le numéro de la dernière version. Elle n'envoie rien sur vous, votre téléphone ou votre casque. Rien n'est téléchargé ni installé sans votre accord.
 - Android n'installe une mise à jour que si elle est signée avec la même clé que l'application en place.
 - L'adresse du casque reste sur le téléphone, hors des sauvegardes, et n'est jamais écrite dans les journaux.
 - Seuls des paquets de lecture et de réglage du niveau sont envoyés au casque.

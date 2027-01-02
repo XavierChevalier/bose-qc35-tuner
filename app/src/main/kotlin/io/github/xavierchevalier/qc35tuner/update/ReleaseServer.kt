@@ -9,14 +9,19 @@ import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 
-/** The releases of the repository, that release.yml publishes. */
-class GitHubReleases(
+/**
+ * The server that gives the last release published by scripts/release.sh, and nothing else.
+ *
+ * `<address>/latest` describes the release, as Gitea does. `<address>/download/<tag>/<file>` is the app.
+ */
+class ReleaseServer(
+    private val address: String,
     private val dispatcher: CoroutineDispatcher,
     private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
 ) : Releases {
 
     override suspend fun latest(): Release? = withContext(dispatcher) {
-        get(LATEST) { connection ->
+        get("$address/latest") { connection ->
             // No release yet.
             if (connection.responseCode == HttpURLConnection.HTTP_NOT_FOUND) return@get null
             connection.requireOk()
@@ -24,7 +29,7 @@ class GitHubReleases(
             try {
                 parse(JSONObject(answer))
             } catch (e: JSONException) {
-                throw IOException("Unexpected answer from GitHub", e)
+                throw IOException("Unexpected answer from the server", e)
             }
         }
     }
@@ -58,12 +63,14 @@ class GitHubReleases(
 
     /** The app is attached a few minutes after the release is created. */
     private fun parse(release: JSONObject): Release? {
-        val version = Version.parse(release.getString("tag_name")) ?: return null
+        val tag = release.getString("tag_name")
+        // Nothing but digits and dots after the "v": it goes into the address of the download.
+        val version = Version.parse(tag) ?: return null
         val assets = release.getJSONArray("assets")
         return (0 until assets.length()).map(assets::getJSONObject)
             .firstOrNull { it.getString("name") == APK }
-            ?.let { Release(version, it.getString("browser_download_url"), it.getLong("size")) }
-            ?.takeIf { it.apkUrl.startsWith(DOWNLOADS) && it.apkSize > 0 }
+            ?.let { Release(version, "$address/download/$tag/$APK", it.getLong("size")) }
+            ?.takeIf { it.apkSize > 0 }
     }
 
     private fun <T> get(url: String, read: (HttpURLConnection) -> T): T {
@@ -84,9 +91,6 @@ class GitHubReleases(
     }
 
     private companion object {
-        const val REPOSITORY = "XavierChevalier/bose-qc35-tuner"
-        const val LATEST = "https://api.github.com/repos/$REPOSITORY/releases/latest"
-        const val DOWNLOADS = "https://github.com/$REPOSITORY/releases/download/"
         const val APK = "qc35-tuner.apk"
         const val TIMEOUT_MILLIS = 15_000
         const val BUFFER_SIZE = 64 * 1024

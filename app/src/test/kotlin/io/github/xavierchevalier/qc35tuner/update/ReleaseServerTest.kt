@@ -16,7 +16,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class GitHubReleasesTest {
+class ReleaseServerTest {
     @get:Rule
     val folder = TemporaryFolder()
 
@@ -36,18 +36,14 @@ class GitHubReleasesTest {
     private val connections = mutableListOf<FakeConnection>()
     private var status = 200
     private var body = ByteArray(0)
-    private val releases = GitHubReleases(Dispatchers.Unconfined) { url ->
+    private val releases = ReleaseServer(SERVER, Dispatchers.Unconfined) { url ->
         FakeConnection(url, status, body).also { connections += it }
     }
 
-    private fun answer(
-        tag: String = "v1.2.3",
-        name: String = "qc35-tuner.apk",
-        url: String = "$DOWNLOADS/v1.2.3/$name"
-    ) {
+    private fun answer(tag: String = "v1.2.3", name: String = "qc35-tuner.apk", size: Int = 5) {
         body = """{"tag_name":"$tag","assets":[
-            {"name":"other.txt","size":1,"browser_download_url":"$DOWNLOADS/v1.2.3/other.txt"},
-            {"name":"$name","size":5,"browser_download_url":"$url"}]}""".toByteArray()
+            {"name":"other.txt","size":1},
+            {"name":"$name","size":$size}]}""".toByteArray()
     }
 
     @Test
@@ -55,9 +51,9 @@ class GitHubReleasesTest {
         answer()
 
         assertThat(releases.latest())
-            .isEqualTo(Release(Version(1, 2, 3), "$DOWNLOADS/v1.2.3/qc35-tuner.apk", 5))
+            .isEqualTo(Release(Version(1, 2, 3), "$SERVER/download/v1.2.3/qc35-tuner.apk", 5))
         assertThat(connections.single().url.toString())
-            .isEqualTo("https://api.github.com/repos/XavierChevalier/bose-qc35-tuner/releases/latest")
+            .isEqualTo("$SERVER/latest")
     }
 
     @Test
@@ -76,7 +72,10 @@ class GitHubReleasesTest {
         answer(tag = "nightly")
         assertThat(releases.latest()).isNull()
 
-        answer(url = "https://example.com/qc35-tuner.apk")
+        answer(tag = "v1.2.3/../../other")
+        assertThat(releases.latest()).isNull()
+
+        answer(size = 0)
         assertThat(releases.latest()).isNull()
 
         status = 404
@@ -84,7 +83,7 @@ class GitHubReleasesTest {
     }
 
     @Test
-    fun `fails like a network when GitHub does`() {
+    fun `fails like a network when the server does`() {
         status = 503
         assertThrows(IOException::class.java) { runTest { releases.latest() } }
 
@@ -116,7 +115,7 @@ class GitHubReleasesTest {
     }
 
     private companion object {
-        const val DOWNLOADS = "https://github.com/XavierChevalier/bose-qc35-tuner/releases/download"
-        val RELEASE = Release(Version(1, 2, 3), "$DOWNLOADS/v1.2.3/qc35-tuner.apk", 5)
+        const val SERVER = "https://updates.example.com"
+        val RELEASE = Release(Version(1, 2, 3), "$SERVER/download/v1.2.3/qc35-tuner.apk", 5)
     }
 }
