@@ -53,5 +53,7 @@
     <string name="pill_left">Left</string>
     <string name="pill_center">Center</string>
     <string name="pill_right">Right</string>
+    <string name="widget_settings">Widget settings</string>
+    <string name="widget_settings_close">Done</string>
     <string name="widget_description">Change the noise cancelling of your QC35 from the home screen</string>
 </resources>

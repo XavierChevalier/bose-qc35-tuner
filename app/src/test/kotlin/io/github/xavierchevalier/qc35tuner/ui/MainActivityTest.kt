@@ -1,8 +1,5 @@
 package io.github.xavierchevalier.qc35tuner.ui
 
-import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProviderInfo
-import android.content.ComponentName
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -18,13 +15,11 @@ import io.github.xavierchevalier.qc35tuner.container
 import io.github.xavierchevalier.qc35tuner.protocol.NoiseLevel
 import io.github.xavierchevalier.qc35tuner.update.Release
 import io.github.xavierchevalier.qc35tuner.update.Version
-import io.github.xavierchevalier.qc35tuner.widget.NoiseWidgetReceiver
 import io.github.xavierchevalier.qc35tuner.widget.PillPosition
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Shadows.shadowOf
 
 /** The other tests replace the activity: this one checks that the real one links the screen to the headphones. */
 @RunWith(AndroidJUnit4::class)
@@ -52,15 +47,8 @@ class MainActivityTest {
     }
 
     @Test
-    fun `places the folded widget, once there is one`() {
-        compose.onNodeWithText("Left").assertDoesNotExist()
+    fun `places the folded widget, even before it is on the home screen`() {
         val app = compose.activity.application as TestApp
-        val receiver = ComponentName(app, NoiseWidgetReceiver::class.java)
-        shadowOf(AppWidgetManager.getInstance(app))
-            .addBoundWidget(1, AppWidgetProviderInfo().apply { provider = receiver })
-        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
-        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        advance()
 
         compose.onNodeWithText("Left").performScrollTo().performClick()
         advance()

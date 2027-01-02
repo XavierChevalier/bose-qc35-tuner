@@ -26,7 +26,7 @@ Il faut un téléphone sous Android 8.0 ou plus récent, et un QC35 ou QC35 II d
 
 Tant que le casque n'est pas connecté, toucher la pastille ouvre l'application.
 
-Une fois le widget en place, l'application propose de ranger la pastille à gauche, au centre ou à droite de ses cases. Le widget se déploie alors depuis ce côté. Le réglage vaut pour tous les exemplaires du widget.
+La pastille se range à gauche, au centre ou à droite de ses cases, et le widget se déploie depuis ce côté. Ce réglage est dans l'application, sous les niveaux. Avec Android 12 ou plus récent, il s'ouvre aussi par un appui long sur le widget, puis le crayon ou « Paramètres », selon l'écran d'accueil. Il vaut pour tous les exemplaires du widget.
 
 Quand une nouvelle version sort, un bouton « Mettre à jour » apparaît dans l'application. Elle la télécharge, puis Android vous demande de confirmer l'installation. La première fois, il demande aussi d'autoriser QC35 Tuner à installer des applications. Le téléphone doit pouvoir joindre le serveur des mises à jour, donc être connecté à Tailscale.
 

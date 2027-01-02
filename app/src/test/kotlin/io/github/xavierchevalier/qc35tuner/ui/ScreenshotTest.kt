@@ -81,7 +81,7 @@ class ScreenshotTest {
         state: ScreenState,
         dark: Boolean = false,
         hasWidgetButton: Boolean = false,
-        pillPosition: PillPosition? = null,
+        pillPosition: PillPosition? = PillPosition.CENTER,
         update: UpdateState = UpdateState.None
     ) {
         compose.mainClock.autoAdvance = false

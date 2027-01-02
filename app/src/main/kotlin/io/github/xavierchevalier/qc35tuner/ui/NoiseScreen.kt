@@ -63,7 +63,7 @@ data class NoiseScreenActions(
     val onUpdate: () -> Unit = {}
 )
 
-/** @param pillPosition where the folded widget is, or null when there is no widget. */
+/** @param pillPosition where the widget goes when it is folded, or null until it is read. */
 @Composable
 fun NoiseScreen(
     state: ScreenState,

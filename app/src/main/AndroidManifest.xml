@@ -46,6 +46,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Android opens it for the home screen, which cannot start it by itself. -->
+        <activity
+            android:name=".ui.WidgetSettingsActivity"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".widget.NoiseWidgetReceiver"
             android:exported="false"

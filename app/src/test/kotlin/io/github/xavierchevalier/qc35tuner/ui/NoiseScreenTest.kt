@@ -164,13 +164,6 @@ class NoiseScreenTest {
     }
 
     @Test
-    fun `does not speak of the folded widget when there is none`() {
-        show(controlling(NoiseState()))
-
-        compose.onNodeWithText("Position of the folded widget").assertDoesNotExist()
-    }
-
-    @Test
     fun `tells how the update goes`() {
         val version = Version(1, 1, 0)
         var update by mutableStateOf<UpdateState>(UpdateState.None)
